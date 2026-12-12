@@ -227,6 +227,50 @@ describe("adoption application runtime", () => {
     expect(harness.createDocument).not.toHaveBeenCalled();
   });
 
+  it("rejects the old defaults for new version-2 submissions and confirms an identical version-1 retry", async () => {
+    const harness = createHarness();
+    const answers = buildValidAdoptionApplication({ tipo_moradia: "Alugada", adestrador: "Não" });
+    const submit = (formVersion: number) => harness.handler({
+      request: createRequest(JSON.stringify({ ...answers, formVersion })),
+      env: createEnv(),
+    });
+
+    const initial = await submit(1);
+    expect(initial.status).toBe(201);
+    harness.createDocument.mockRejectedValueOnce(new FirestoreRestError("Already exists", 409));
+    const rejection = await submit(2);
+    expect(rejection.status).toBe(400);
+    expect(await rejection.json()).toMatchObject({
+      errors: { properties: {
+        proprietario_permite: { errors: ["Informe se o proprietário permite animais."] },
+        motivo_nao_adestrar: { errors: ["Informe por que não contrataria um adestrador."] },
+      } },
+    });
+    expect(harness.createDocument).toHaveBeenCalledOnce();
+
+    const retry = await submit(1);
+    expect(retry.status).toBe(200);
+    expect(await retry.json()).toMatchObject({ data: { id: IDEMPOTENCY_KEY, duplicate: true } });
+    expect(harness.sendNotification).toHaveBeenCalledOnce();
+  });
+
+  it("persists version 2 without answers to questions that do not apply", async () => {
+    const harness = createHarness();
+    const response = await harness.handler({
+      request: createRequest(JSON.stringify({
+        ...buildValidAdoptionApplication({ proprietario_permite: "Não", motivo_nao_adestrar: "Muito caro" }),
+        formVersion: 2,
+      })),
+      env: createEnv(),
+    });
+
+    expect(response.status).toBe(201);
+    const [, document] = harness.createDocument.mock.calls[0];
+    expect(document.formVersion).toBe(2);
+    expect(document).not.toHaveProperty("proprietario_permite");
+    expect(document).not.toHaveProperty("motivo_nao_adestrar");
+  });
+
   it("rejects changed answers under an already-saved idempotency key", async () => {
     const harness = createHarness();
     expect((await harness.handler({ request: createRequest(), env: createEnv() })).status).toBe(201);

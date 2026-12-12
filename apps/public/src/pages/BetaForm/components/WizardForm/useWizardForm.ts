@@ -1,6 +1,6 @@
 import * as React from "react";
 import { z } from "zod";
-import { ADOPTION_FORM_VERSIONS, ADOPTION_STEPS, CURRENT_ADOPTION_FORM_VERSION, adoptionFormSchema, type AdoptionFormVersion } from "@abrigo/contracts/adoption-form";
+import { ADOPTION_FORM_VERSIONS, ADOPTION_STEPS, CURRENT_ADOPTION_FORM_VERSION, adoptionFormSchema, isAdoptionQuestionApplicable, type AdoptionFormVersion } from "@abrigo/contracts/adoption-form";
 import { useNavigate, useParams } from "react-router";
 
 import { ADOPTION_IDEMPOTENCY_STORAGE_KEY } from "./submission";
@@ -135,7 +135,7 @@ export function useWizardForm(pendingVersion?: number) {
   }, [formData, navigate]);
 
   const showSubmissionErrors = React.useCallback((fieldErrors: FieldError): boolean => {
-    const fields = Object.keys(fieldErrors);
+    const fields = Object.keys(fieldErrors).filter((field) => isAdoptionQuestionApplicable(field, formData));
     const firstStep = ADOPTION_STEPS.findIndex(({ schema }) =>
       fields.some((field) => Object.hasOwn(schema.shape, field)),
     );
@@ -147,7 +147,7 @@ export function useWizardForm(pendingVersion?: number) {
     setValidationAttempt((attempt) => attempt + 1);
     navigate(`/beta/formulario/step/${firstStep + 1}`, { replace: true });
     return true;
-  }, [navigate]);
+  }, [formData, navigate]);
 
   const updateField = React.useCallback(
     (field: AnswerField, value: string | number) => {
@@ -254,8 +254,10 @@ export function useWizardForm(pendingVersion?: number) {
   );
 
   const currentFields = ADOPTION_STEPS[currentStep].schema.shape;
-  const currentSubmissionErrors = Object.fromEntries(
-    Object.entries(submissionErrors).filter(([field]) => Object.hasOwn(currentFields, field)),
+  const visibleErrors = Object.fromEntries(
+    Object.entries({ ...submissionErrors, ...errors }).filter(([field]) =>
+      Object.hasOwn(currentFields, field) && isAdoptionQuestionApplicable(field, formData),
+    ),
   );
 
   return {
@@ -268,7 +270,7 @@ export function useWizardForm(pendingVersion?: number) {
     formData,
     restoredDraft: Object.values(savedWizard.formData).some((value) => String(value).trim() !== ""),
     storageError,
-    errors: { ...currentSubmissionErrors, ...errors },
+    errors: visibleErrors,
     validationAttempt,
     updateField,
     nextStep,

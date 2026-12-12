@@ -172,13 +172,15 @@ Cada etapa recebe `WizardStepProps`. Use `QuestionFields` para renderizar pergun
 <QuestionFields
   {...props}
   questions={[
-    { name: "idade", type: "number", label: "1.2. Idade", required: true, min: 18 },
-    { name: "estado_civil", type: "select", label: "1.3. Estado Civil", required: true },
+    { name: "idade", type: "number", label: "Idade", required: true, min: 18 },
+    { name: "estado_civil", type: "select", label: "Estado Civil", required: true },
   ]}
 />
 ```
 
 O rascunho armazena a entrada dos controles. O Zod valida e normaliza as respostas antes do envio. Layouts em colunas, avisos e controles com comportamento próprio, como a máscara de telefone, ficam no componente da etapa.
+
+A numeração usa a ordem dos campos do schema de cada etapa e os vínculos de subquestões no contrato compartilhado. O formulário, o painel e a impressão usam esse cálculo antes de filtrar perguntas condicionais. Escreva os rótulos sem números.
 
 ### Steps implementados
 
@@ -246,6 +248,8 @@ Animação de transição entre steps:
 - O rascunho guarda o ID da última etapa liberada e a versão do questionário. Na retomada, o wizard reaproveita as respostas reconhecidas e revalida as etapas anteriores. Rascunhos do formato antigo são lidos pela ordem original da versão 1.
 - A chave de idempotência e a versão da tentativa são guardadas juntas. Enquanto o envio estiver sem confirmação, suas respostas continuam disponíveis para a validação original.
 - Registre as seções históricas em `apps/admin/src/components/AdoptionApplicationDetails/reviewSteps.ts` e preserve os campos antigos em `ADOPTION_DETAIL_FIELDS`. Use outra chave quando a pergunta passar a ter um significado diferente.
+
+A versão ativa é a 2. As regras em `adoption-form-v2.ts` ligam a permissão do proprietário ao aluguel e a justificativa à recusa de contratar adestrador. O rascunho mantém as respostas ao alternar opções durante o preenchimento. O schema omite respostas de perguntas que ficaram fora do envio, e a ficha da versão 2 mostra apenas as perguntas aplicáveis. A versão 1 preserva as respostas originais na ficha.
 
 ---
 

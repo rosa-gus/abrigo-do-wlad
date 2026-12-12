@@ -15,6 +15,7 @@ import {
   buildValidAdoptionApplication,
 } from "../../../../test/fixtures/adoption";
 import {
+  ADOPTION_FORM_VERSIONS,
   fullFormSchema,
   step1Schema,
   step2Schema,
@@ -237,14 +238,58 @@ describe("fronteiras dos schemas", () => {
     expect(result.animal_especifico).toBeUndefined();
   });
 
-  it("aplica os valores default das etapas 3 e 4", () => {
+  it("preserva os padrões históricos e omite a permissão em moradia própria na versão 2", () => {
     const step3Input = withoutField(VALID_STEP_3, "sexo");
     const step4Input = withoutField(VALID_STEP_4, "proprietario_permite");
 
     expect(step3Schema.parse(step3Input).sexo).toBe("Não importa");
-    expect(step4Schema.parse(step4Input).proprietario_permite).toBe(
-      "Nao aplica",
-    );
+    expect(ADOPTION_FORM_VERSIONS[1].answersSchema.parse({
+      ...VALID_ADOPTION_APPLICATION,
+      proprietario_permite: undefined,
+    }).proprietario_permite).toBe("Nao aplica");
+    expect(step4Schema.parse(step4Input)).not.toHaveProperty("proprietario_permite");
+  });
+
+  it.each([undefined, "", "Nao aplica"])("rejeita permissão %j para aluguel na etapa e no envio", (proprietario_permite) => {
+    const fields = { tipo_moradia: "Alugada", proprietario_permite };
+    for (const result of [
+      step4Schema.safeParse({ ...VALID_STEP_4, ...fields }),
+      fullFormSchema.safeParse({ ...VALID_ADOPTION_APPLICATION, ...fields }),
+    ]) {
+      expect(result.error?.issues).toEqual(expect.arrayContaining([
+        expect.objectContaining({ path: ["proprietario_permite"] }),
+      ]));
+    }
+  });
+
+  it.each([undefined, "", "Nao se aplica"])("rejeita justificativa %j quando recusaria adestrador", (motivo_nao_adestrar) => {
+    const fields = { adestrador: "Não", motivo_nao_adestrar };
+    for (const result of [
+      step6Schema.safeParse({ ...VALID_STEP_6, ...fields }),
+      fullFormSchema.safeParse({ ...VALID_ADOPTION_APPLICATION, ...fields }),
+    ]) {
+      expect(result.error?.issues).toEqual(expect.arrayContaining([
+        expect.objectContaining({ path: ["motivo_nao_adestrar"] }),
+      ]));
+    }
+  });
+
+  it("aceita as respostas aplicáveis e omite as respostas fora de contexto no envio da versão 2", () => {
+    expect(fullFormSchema.parse({
+      ...VALID_ADOPTION_APPLICATION,
+      tipo_moradia: "Alugada",
+      proprietario_permite: "Nao sei",
+      adestrador: "Não",
+      motivo_nao_adestrar: "Muito caro",
+    })).toMatchObject({ proprietario_permite: "Nao sei", motivo_nao_adestrar: "Muito caro" });
+
+    const result = fullFormSchema.parse({
+      ...VALID_ADOPTION_APPLICATION,
+      proprietario_permite: "Não",
+      motivo_nao_adestrar: "Muito caro",
+    });
+    expect(result).not.toHaveProperty("proprietario_permite");
+    expect(result).not.toHaveProperty("motivo_nao_adestrar");
   });
 
   it.each([

@@ -175,7 +175,7 @@ describe("useWizardForm", () => {
     });
     expect(window.scrollTo).not.toHaveBeenCalled();
     expect(JSON.parse(sessionStorage.getItem(WIZARD_STORAGE_KEYS.draft)!)).toEqual({
-      formVersion: 1,
+      formVersion: 2,
       answers: VALID_STEP_1,
       highestStepId: "familia",
     });

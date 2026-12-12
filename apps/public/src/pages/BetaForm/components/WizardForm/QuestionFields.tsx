@@ -45,7 +45,8 @@ function QuestionControl({
 
   if (question.type === "radio" || question.type === "select") {
     const options = ADOPTION_OPTIONS[question.name];
-    const selectedValue = String(value || choiceDefaults[question.name] || "");
+    const candidate = String(value || choiceDefaults[question.name] || "");
+    const selectedValue = options.some((option) => option.value === candidate) ? candidate : "";
 
     if (question.type === "radio") {
       return (

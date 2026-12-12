@@ -19,17 +19,18 @@ export function Step10Finalizacao(props: WizardStepProps) {
           {
             name: "enxoval",
             type: "textarea",
-            label: "10.1. O que vai comprar para recebê-lo?",
+            label: "O que vai comprar para recebê-lo?",
             required: true,
             rows: 2,
           },
           {
             name: "devolucao",
             type: "textarea",
-            label: "10.2. Em que condição devolveria o animal?",
+            label: "Em que condição devolveria o animal?",
             required: true,
             rows: 2,
           },
+          { name: "obs", type: "textarea", label: "Espaço para observações", rows: 3 },
         ]}
       />
 
@@ -38,12 +39,14 @@ export function Step10Finalizacao(props: WizardStepProps) {
         tone="danger"
         size="sm"
         layout="inline"
+        role="note"
+        aria-labelledby="adoption-term-warning-title"
       >
         <CardBody>
           <CardIcon>
             <CircleAlert />
           </CardIcon>
-          <CardTitle>IMPORTANTE!</CardTitle>
+          <CardTitle id="adoption-term-warning-title">IMPORTANTE!</CardTitle>
           <CardContent>
             <p>
               Você não poderá doar a outra pessoa o animal adotado sem antes
@@ -59,10 +62,9 @@ export function Step10Finalizacao(props: WizardStepProps) {
           {
             name: "termo_nao_repassar",
             type: "radio",
-            label: "10.3. Concorda com o termo acima?",
+            label: "Concorda com o termo acima?",
             required: true,
           },
-          { name: "obs", type: "textarea", label: "10.4. Espaço para observações", rows: 3 },
         ]}
       />
     </div>

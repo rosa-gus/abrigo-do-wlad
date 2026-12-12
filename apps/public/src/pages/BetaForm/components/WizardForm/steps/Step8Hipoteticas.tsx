@@ -12,33 +12,33 @@ export function Step8Hipoteticas(props: WizardStepProps) {
       <QuestionFields
         {...props}
         questions={[
-          { name: "gravidez", type: "textarea", label: "8.1. Alguém engravidar?", required: true, rows: 2 },
-          { name: "viagem", type: "textarea", label: "8.2. A família viajar?", required: true, rows: 2 },
+          { name: "gravidez", type: "textarea", label: "Alguém engravidar?", required: true, rows: 2 },
+          { name: "viagem", type: "textarea", label: "A família viajar?", required: true, rows: 2 },
           {
             name: "mudanca_menor",
             type: "textarea",
-            label: "8.3. Mudança para casa menor?",
+            label: "Mudança para casa menor?",
             required: true,
             rows: 2,
           },
           {
             name: "mudanca_longe",
             type: "textarea",
-            label: "8.4. Mudança de cidade/país?",
+            label: "Mudança de cidade/país?",
             required: true,
             rows: 2,
           },
           {
             name: "separacao",
             type: "textarea",
-            label: "8.5. Separação do casal?",
+            label: "Separação do casal?",
             required: true,
             rows: 2,
           },
           {
             name: "falecimento",
             type: "textarea",
-            label: "8.6. Falecimento do responsável?",
+            label: "Falecimento do responsável?",
             required: true,
             rows: 2,
           },

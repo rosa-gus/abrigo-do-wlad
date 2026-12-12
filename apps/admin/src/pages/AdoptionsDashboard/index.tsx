@@ -468,7 +468,7 @@ export default function AdoptionsDashboard() {
     selectedReq?.telefone ?? selectedSummary?.telefone,
     selectedReq?.nome_adotante ?? selectedSummary?.nome_adotante,
   );
-  const reviewSteps = getAdoptionReviewSteps(selectedReq?.formVersion);
+  const reviewSteps = getAdoptionReviewSteps(selectedReq ?? undefined);
   const currentReviewStep = reviewSteps[activeReviewStep] ?? reviewSteps[0];
 
   return (

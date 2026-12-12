@@ -22,7 +22,7 @@ export function Step1DadosPessoais(props: WizardStepProps) {
           {
             name: "nome_adotante",
             type: "text",
-            label: "1.1. Nome do adotante",
+            label: "Nome do adotante",
             required: true,
             autoComplete: "name",
             placeholder: "Seu nome completo",
@@ -37,12 +37,12 @@ export function Step1DadosPessoais(props: WizardStepProps) {
             {
               name: "idade",
               type: "number",
-              label: "1.2. Idade",
+              label: "Idade",
               required: true,
               placeholder: "Sua idade",
               min: 18,
             },
-            { name: "estado_civil", type: "select", label: "1.3. Estado Civil", required: true },
+            { name: "estado_civil", type: "select", label: "Estado Civil", required: true },
           ]}
         />
       </div>
@@ -54,14 +54,14 @@ export function Step1DadosPessoais(props: WizardStepProps) {
             {
               name: "profissao",
               type: "text",
-              label: "1.4. Profissão",
+              label: "Profissão",
               required: true,
               autoComplete: "organization-title",
             },
             {
               name: "empresa",
               type: "text",
-              label: "1.5. Empresa onde trabalha",
+              label: "Empresa onde trabalha",
               required: true,
               autoComplete: "organization",
             },
@@ -75,7 +75,7 @@ export function Step1DadosPessoais(props: WizardStepProps) {
           {
             name: "endereco",
             type: "text",
-            label: "1.6. Endereço completo (com bairro e cidade)",
+            label: "Endereço completo (com bairro e cidade)",
             required: true,
             autoComplete: "street-address",
             placeholder: "Rua, Número, Bairro, Cidade...",
@@ -86,7 +86,7 @@ export function Step1DadosPessoais(props: WizardStepProps) {
       <div className={styles.fieldRow}>
         <FieldWrapper
           name="telefone"
-          label="1.7. Telefone (WhatsApp)"
+          label="Telefone (WhatsApp)"
           required
           errors={errors}
         >
@@ -107,7 +107,7 @@ export function Step1DadosPessoais(props: WizardStepProps) {
         <QuestionFields
           {...props}
           questions={[
-            { name: "email", type: "email", label: "1.8. E-mail", required: true, autoComplete: "email" },
+            { name: "email", type: "email", label: "E-mail", required: true, autoComplete: "email" },
           ]}
         />
       </div>
@@ -118,7 +118,7 @@ export function Step1DadosPessoais(props: WizardStepProps) {
           {
             name: "redes_sociais",
             type: "text",
-            label: "1.9. Perfil(s) em redes sociais",
+            label: "Perfil(s) em redes sociais",
             required: true,
             placeholder: "Instagram / Facebook",
           },

@@ -236,6 +236,7 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
     (value) => String(value ?? "").trim() !== "",
   );
   const canRestart = hasAnswers || submissionAttempt !== null;
+  const termDeclined = formData.termo_nao_repassar === "Não";
 
   React.useEffect(() => {
     const container = containerRef.current;
@@ -591,7 +592,7 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
           {/* Form Content */}
           <form onSubmit={(event) => {
             event.preventDefault();
-            void submitApplication();
+            if (!termDeclined) void submitApplication();
           }}>
             {canConfirmPreviousVersion && (
               <Button type="button" disabled={isSubmitting || isSubmitted} onClick={() => void submitApplication()}>
@@ -617,6 +618,12 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
                 <Lucide.CircleAlert size={18} />
                 <span>{submitError}</span>
               </div>
+            )}
+
+            {isLastStep && termDeclined && (
+              <p id="adoption-term-declined" className={styles.submitError} role="status">
+                Para enviar a candidatura, é preciso concordar com o termo acima.
+              </p>
             )}
 
             {/* Navigation */}
@@ -648,7 +655,8 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
                 <Button
                   type="submit"
                   size={isDesktop ? "lg" : "md"}
-                  disabled={isSubmitting || isSubmitted}
+                  disabled={isSubmitting || isSubmitted || termDeclined}
+                  aria-describedby={termDeclined ? "adoption-term-declined" : undefined}
                   rightIcon={<Lucide.Send size={22} />}
                 >
                   {isSubmitting ? "Enviando..." : "Enviar Respostas"}

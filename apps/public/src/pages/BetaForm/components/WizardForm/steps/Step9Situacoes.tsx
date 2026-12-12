@@ -8,14 +8,14 @@ export function Step9Situacoes(props: WizardStepProps) {
       <QuestionFields
         {...props}
         questions={[
-          { name: "perder", type: "text", label: "9.1. Se perdesse?", required: true },
-          { name: "doenca", type: "text", label: "9.2. Adoecesse/Acidente?", required: true },
-          { name: "morder", type: "text", label: "9.3. Mordesse alguém?", required: true },
-          { name: "destruicao", type: "text", label: "9.4. Destruísse objetos de valor?", required: true },
+          { name: "perder", type: "text", label: "Se perdesse?", required: true },
+          { name: "doenca", type: "text", label: "Adoecesse/Acidente?", required: true },
+          { name: "morder", type: "text", label: "Mordesse alguém?", required: true },
+          { name: "destruicao", type: "text", label: "Destruísse objetos de valor?", required: true },
           {
             name: "xixi_errado",
             type: "text",
-            label: "9.5. Fizesse necessidades no lugar errado?",
+            label: "Fizesse necessidades no lugar errado?",
             required: true,
           },
         ]}

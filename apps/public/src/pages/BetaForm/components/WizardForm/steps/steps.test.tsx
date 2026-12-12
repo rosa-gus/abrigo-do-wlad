@@ -277,7 +277,7 @@ describe("comportamentos especializados", () => {
     },
   );
 
-  it("mantém os valores padrão de sexo e permissão da moradia selecionados", () => {
+  it("mantém o valor padrão de sexo", () => {
     const { unmount } = render(
       <Step3Adocao formData={{}} errors={{}} updateField={vi.fn()} />,
     );
@@ -287,15 +287,27 @@ describe("comportamentos especializados", () => {
       within(sexGroup).getByRole("radio", { name: "Não importa" }),
     ).toBeChecked();
     unmount();
+  });
 
-    render(<Step4Moradia formData={{}} errors={{}} updateField={vi.fn()} />);
-    const ownerGroup = screen.getByRole("radiogroup", {
-      name: /proprietário permite animais/,
-    });
+  it("exibe as perguntas condicionais apenas quando aplicáveis, sem oferecer a opção legada", () => {
+    const updateField = vi.fn();
+    const { rerender } = render(
+      <Step4Moradia formData={VALID_STEP_4} errors={{}} updateField={updateField} />,
+    );
+    expect(screen.queryByRole("radiogroup", { name: /proprietário permite animais/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: /^4\.5\. Detalhes da moradia/ })).toBeInTheDocument();
 
-    expect(
-      within(ownerGroup).getByRole("radio", { name: "Minha casa é própria" }),
-    ).toBeChecked();
+    rerender(<Step4Moradia formData={{ ...VALID_STEP_4, tipo_moradia: "Alugada" }} errors={{}} updateField={updateField} />);
+    const ownerGroup = screen.getByRole("radiogroup", { name: /^4\.4\.1\. Se alugada, proprietário permite animais/ });
+    expect(within(ownerGroup).queryByRole("radio", { checked: true })).not.toBeInTheDocument();
+    expect(within(ownerGroup).queryByRole("radio", { name: "Minha casa é própria" })).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: /^4\.5\. Detalhes da moradia/ })).toBeInTheDocument();
+
+    rerender(<Step6Responsabilidades formData={VALID_STEP_6} errors={{}} updateField={updateField} />);
+    expect(screen.queryByRole("combobox", { name: /qual motivo/ })).not.toBeInTheDocument();
+
+    rerender(<Step6Responsabilidades formData={{ ...VALID_STEP_6, adestrador: "Não" }} errors={{}} updateField={updateField} />);
+    expect(screen.getByRole("combobox", { name: /qual motivo/ })).toHaveTextContent("Selecione...");
   });
 
   it("exibe as orientações das etapas reflexiva e final", () => {

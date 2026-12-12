@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 
 import { VALID_ADOPTION_APPLICATION } from "../../../../test/fixtures/adoption";
+import { chooseRadio, selectField } from "../../../../test/helpers/wizard";
 import {
   ADOPTION_RECAPTCHA_ACTION,
   RECAPTCHA_SCRIPT_ID,
@@ -304,7 +305,7 @@ describe("WizardForm", () => {
       VALID_ADOPTION_APPLICATION.nome_adotante,
     );
     expect(body.captchaToken).toBe("captcha-final");
-    expect(body.formVersion).toBe(1);
+    expect(body.formVersion).toBe(2);
     expect(
       sessionStorage.getItem(ADOPTION_IDEMPOTENCY_STORAGE_KEY),
     ).toBeNull();
@@ -315,6 +316,35 @@ describe("WizardForm", () => {
     expect(submit).toBeDisabled();
     await user.click(submit);
     expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("deixa o termo por último e bloqueia o envio enquanto a resposta for Não", async () => {
+    prepareLastStep();
+    const { execute } = installRecaptcha();
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    renderWizard("/beta/formulario/step/10");
+
+    const observations = screen.getByRole("textbox", { name: /^10\.3\. Espaço para observações/ });
+    const callout = screen.getByRole("note", { name: "IMPORTANTE!" });
+    const warning = screen.getByRole("heading", { name: "IMPORTANTE!" });
+    const term = screen.getByRole("radiogroup", { name: /^10\.4\. Concorda com o termo acima/ });
+    expect(callout).toContainElement(warning);
+    expect(callout).not.toContainElement(term);
+    expect(observations.compareDocumentPosition(warning) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(warning.compareDocumentPosition(term) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const submit = screen.getByRole("button", { name: "Enviar Respostas" });
+    chooseRadio(/Concorda com o termo acima/, "Não");
+    expect(submit).toBeDisabled();
+    expect(submit).toHaveAccessibleDescription("Para enviar a candidatura, é preciso concordar com o termo acima.");
+    fireEvent.submit(submit.closest("form")!);
+    expect(execute).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    chooseRadio(/Concorda com o termo acima/, "Sim");
+    expect(submit).toBeEnabled();
+    expect(submit).not.toHaveAttribute("aria-describedby");
   });
 
   it("exibe os erros do servidor nas perguntas e leva o foco à primeira etapa afetada", async () => {
@@ -373,6 +403,66 @@ describe("WizardForm", () => {
     expect(screen.queryByText("Token inválido.")).not.toBeInTheDocument();
   });
 
+  it("retoma o rascunho da versão 1 na primeira pergunta que precisa de revisão na versão 2", async () => {
+    sessionStorage.setItem(WIZARD_STORAGE_KEYS.draft, JSON.stringify({
+      formVersion: 1,
+      highestStepId: "finalizacao",
+      answers: { ...VALID_ADOPTION_APPLICATION, tipo_moradia: "Alugada", adestrador: "Não" },
+    }));
+    const user = userEvent.setup();
+    renderWizard("/beta/formulario/step/10");
+
+    await screen.findByRole("heading", { name: /Etapa 4 de 10/ });
+    await user.click(screen.getByRole("button", { name: "Próximo" }));
+    expect(screen.getByText("Informe se o proprietário permite animais.")).toBeInTheDocument();
+    chooseRadio(/Sobre sua moradia/, "Própria");
+    expect(screen.queryByText(/Revise os campos indicados/)).not.toBeInTheDocument();
+    chooseRadio(/Sobre sua moradia/, "Alugada");
+    chooseRadio(/proprietário permite animais/, "Não sei");
+    await user.click(screen.getByRole("button", { name: "Próximo" }));
+    await screen.findByRole("heading", { name: /Etapa 5 de 10/ });
+    await user.click(screen.getByRole("button", { name: "Próximo" }));
+    await screen.findByRole("heading", { name: /Etapa 6 de 10/ });
+    await user.click(screen.getByRole("button", { name: "Próximo" }));
+    expect(screen.getByText("Informe por que não contrataria um adestrador.")).toBeInTheDocument();
+    await selectField(/qual motivo/, "É muito caro");
+    await user.click(screen.getByRole("button", { name: "Próximo" }));
+    await screen.findByRole("heading", { name: /Etapa 7 de 10/ });
+
+    expect(JSON.parse(sessionStorage.getItem(WIZARD_STORAGE_KEYS.draft)!)).toMatchObject({
+      formVersion: 2,
+      highestStepId: "termos",
+      answers: { obs: VALID_ADOPTION_APPLICATION.obs, proprietario_permite: "Nao sei", motivo_nao_adestrar: "Muito caro" },
+    });
+  });
+
+  it("confirma um envio da versão 1 com a chave original sem exigir as respostas da versão 2", async () => {
+    const key = "123e4567-e89b-42d3-a456-426614174000";
+    sessionStorage.setItem(ADOPTION_IDEMPOTENCY_STORAGE_KEY, JSON.stringify({ idempotencyKey: key, formVersion: 1 }));
+    prepareLastStep();
+    sessionStorage.setItem(WIZARD_STORAGE_KEYS.formData, JSON.stringify({
+      ...VALID_ADOPTION_APPLICATION,
+      tipo_moradia: "Alugada",
+      adestrador: "Não",
+    }));
+    installRecaptcha();
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ data: { id: key, duplicate: true } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    const { onSubmitSuccess } = renderWizard("/beta/formulario/step/10");
+
+    await screen.findByRole("heading", { name: /Etapa 4 de 10/ });
+    await user.click(screen.getByRole("button", { name: "Confirmar envio anterior" }));
+    await waitFor(() => expect(onSubmitSuccess).toHaveBeenCalledWith({ applicationId: key }));
+    const [, request] = fetchMock.mock.calls[0];
+    expect(request.headers["Idempotency-Key"]).toBe(key);
+    expect(JSON.parse(request.body)).toMatchObject({
+      formVersion: 1,
+      proprietario_permite: "Nao aplica",
+      motivo_nao_adestrar: "Nao se aplica",
+    });
+  });
+
   it("reutiliza a chave e a versão da tentativa após uma falha e a reabertura do wizard", async () => {
     prepareLastStep();
     installRecaptcha();
@@ -417,7 +507,7 @@ describe("WizardForm", () => {
     expect(secondHeaders["Idempotency-Key"]).toBe(
       firstHeaders["Idempotency-Key"],
     );
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ formVersion: 1 });
-    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({ formVersion: 1, captchaToken: "fresh-captcha" });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ formVersion: 2 });
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({ formVersion: 2, captchaToken: "fresh-captcha" });
   });
 });

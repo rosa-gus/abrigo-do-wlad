@@ -6,7 +6,7 @@ import { ADOPTION_DETAIL_FIELDS } from "@abrigo/contracts/adoptions";
 import { AdoptionDetailsSection } from ".";
 import { getAdoptionReviewSteps } from "./reviewSteps";
 
-const reviewSteps = getAdoptionReviewSteps(1);
+const reviewSteps = getAdoptionReviewSteps({ formVersion: 1 });
 
 describe("adoption application review metadata", () => {
   test("covers every historical version-1 answer in the review and API detail", () => {
@@ -35,6 +35,68 @@ describe("adoption application review metadata", () => {
 
     expect(html).toContain(">Médio (15 a 20kgs)</dd>");
     expect(html).toContain(">Resposta antiga</dd>");
+  });
+
+  test("keeps historical conditional answers visible while version 2 omits inapplicable questions", () => {
+    const application = {
+      id: "application-conditional",
+      tipo_moradia: "Propria",
+      proprietario_permite: "Nao aplica",
+      adestrador: "Sim",
+      motivo_nao_adestrar: "Muito caro",
+    };
+    function renderQuestions(formVersion: 1 | 2) {
+      const versioned = { ...application, formVersion };
+      return getAdoptionReviewSteps(versioned)
+        .filter(({ id }) => id === "moradia" || id === "responsabilidades")
+        .map((step) => renderToStaticMarkup(createElement(AdoptionDetailsSection, { application: versioned, step })))
+        .join("");
+    }
+
+    const historical = renderQuestions(1);
+    expect(historical).toContain(">Nao aplica</dd>");
+    expect(historical).toContain(">Muito caro</dd>");
+    const current = renderQuestions(2);
+    expect(current).not.toContain("Proprietário permite animais?");
+    expect(current).not.toContain("Motivo para não contratar");
+  });
+
+  test("numbers conditional questions before filtering the review and preserves historical numbering", () => {
+    const getHousingNumbers = (formVersion: 1 | 2, tipo_moradia: string) => {
+      const step = getAdoptionReviewSteps({ formVersion, tipo_moradia }).find(({ id }) => id === "moradia")!;
+      return Object.fromEntries(step.fields.map(({ key, number }) => [key, number]));
+    };
+
+    expect(getHousingNumbers(1, "Alugada")).toMatchObject({
+      proprietario_permite: "4.5",
+      detalhes_moradia: "4.6",
+      acesso: "4.11",
+    });
+    expect(getHousingNumbers(2, "Alugada")).toMatchObject({
+      proprietario_permite: "4.4.1",
+      detalhes_moradia: "4.5",
+      acesso: "4.10",
+    });
+    const ownedHome = getHousingNumbers(2, "Propria");
+    expect(ownedHome).not.toHaveProperty("proprietario_permite");
+    expect(ownedHome.detalhes_moradia).toBe("4.5");
+
+    const legacyNumbers = ADOPTION_FORM_VERSIONS[1].questionNumbers;
+    const currentNumbers = ADOPTION_FORM_VERSIONS[2].questionNumbers;
+    for (const [field, number] of Object.entries(legacyNumbers)) {
+      if (!number?.startsWith("4.") && field !== "obs" && field !== "termo_nao_repassar") {
+        expect(currentNumbers[field]).toBe(number);
+      }
+    }
+  });
+
+  test("places the term after observations in version 2 and preserves the version 1 order", () => {
+    const finalFields = (formVersion: 1 | 2) => {
+      const step = getAdoptionReviewSteps({ formVersion }).find(({ id }) => id === "finalizacao")!;
+      return step.fields.slice(-2).map(({ key, number }) => [key, number]);
+    };
+    expect(finalFields(1)).toEqual([["termo_nao_repassar", "10.3"], ["obs", "10.4"]]);
+    expect(finalFields(2)).toEqual([["obs", "10.3"], ["termo_nao_repassar", "10.4"]]);
   });
 
   test("renders each question and answer as semantic definition data", () => {

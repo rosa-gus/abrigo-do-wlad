@@ -122,7 +122,7 @@ export default function AdoptionPrint() {
         </header>
 
         <div className={styles.sections}>
-          {getAdoptionReviewSteps(application.formVersion).map((step) => (
+          {getAdoptionReviewSteps(application).map((step) => (
             <AdoptionDetailsSection
               key={step.id}
               application={application}

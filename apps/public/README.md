@@ -221,6 +221,10 @@ anteriores que omitem esse campo usam a versão 1. Um reenvio com a mesma chave,
 versão e respostas normalizadas confirma a candidatura já registrada sem
 duplicar o documento ou a notificação.
 
+A versão 2 exige uma resposta sobre a permissão do proprietário para imóveis
+alugados e um motivo quando a pessoa responde que não contrataria um adestrador.
+As respostas dessas perguntas são omitidas quando elas não se aplicam.
+
 Os dados sensíveis da candidatura são criptografados antes da persistência. O
 acesso server-side ao Firestore utiliza a API REST e credenciais de service
 account mantidas no runtime.
