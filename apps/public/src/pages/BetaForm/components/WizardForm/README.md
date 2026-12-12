@@ -79,9 +79,9 @@ Hook customizado que encapsula toda a lógica de estado e navegação do wizard.
 | `isFirstStep`         | `boolean`                                                  | Se está no primeiro step                       |
 | `isLastStep`          | `boolean`                                                  | Se está no último step                         |
 | `progress`            | `number`                                                   | Percentual de progresso (0-100)                |
-| `formData`            | `Partial<FormData>`                                        | Dados preenchidos até o momento                |
+| `formData`            | `DraftAnswers`                                             | Respostas parciais antes da validação           |
 | `errors`              | `FieldError`                                               | Erros de validação por campo                   |
-| `updateField`         | `(field: keyof FormData, value: string \| number) => void` | Atualiza um campo e limpa seu erro             |
+| `updateField`         | `(field: AnswerField, value: string \| number) => void`    | Atualiza um campo e limpa seu erro             |
 | `nextStep`            | `() => void`                                               | Avança para o próximo step (valida antes)      |
 | `prevStep`            | `() => void`                                               | Volta para o step anterior                     |
 | `goToStep`            | `(step: number) => void`                                   | Navega para um step específico (só anteriores) |
@@ -166,15 +166,19 @@ Componente wrapper reutilizável que padroniza a renderização de campos do for
 
 ## Steps (Componentes de Etapa)
 
-Cada step é um componente funcional que recebe as mesmas props:
+Cada etapa recebe `WizardStepProps`. Use `QuestionFields` para renderizar perguntas comuns em ordem. Os tipos disponíveis são `text`, `email`, `number`, `textarea`, `radio` e `select`.
 
-```ts
-interface StepProps {
-  formData: Partial<FormData>;
-  errors: FieldError;
-  updateField: (field: keyof FormData, value: string | number) => void;
-}
+```tsx
+<QuestionFields
+  {...props}
+  questions={[
+    { name: "idade", type: "number", label: "1.2. Idade", required: true, min: 18 },
+    { name: "estado_civil", type: "select", label: "1.3. Estado Civil", required: true },
+  ]}
+/>
 ```
+
+O rascunho armazena a entrada dos controles. O Zod valida e normaliza as respostas antes do envio. Layouts em colunas, avisos e controles com comportamento próprio, como a máscara de telefone, ficam no componente da etapa.
 
 ### Steps implementados
 
@@ -231,7 +235,7 @@ Animação de transição entre steps:
 
 ## Como alterar um campo ou uma etapa
 
-- Edite a validação em `packages/contracts/src/adoption-form.ts`. Para rádio e select, defina o valor de envio e o rótulo em `packages/contracts/src/adoption-options.ts`. Reaproveite a lista no schema e no componente da etapa com `FieldRadioOptions` ou `FieldSelectOptions`.
+- Edite a validação em `packages/contracts/src/adoption-form.ts` e declare a pergunta em `QuestionFields` na etapa correspondente. Para rádio e select, defina as alternativas em `packages/contracts/src/adoption-options.ts`. O schema e o controle usam as opções da mesma chave.
 - Ao adicionar um campo, declare seu armazenamento em `packages/backend/src/adapters/adoption/field-storage.ts`. Use `encrypted` para o bloco criptografado e `document` para um campo na raiz do documento.
 - Ao adicionar uma etapa, registre seu ID, título e schema em `ADOPTION_STEPS`. Use esse ID para cadastrar o componente e a descrição em `STEP_VIEWS` e a seção da ficha em `REVIEW_SECTIONS`, no painel. A ordem é compartilhada e a ficha impressa usa as mesmas seções do painel.
 - A etapa **Sobre a Adoção** também usa os rótulos das alternativas na ficha e na impressão. Valores antigos sem alternativa correspondente aparecem como foram armazenados.

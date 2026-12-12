@@ -2,8 +2,8 @@ import * as React from "react";
 import { useSearchParams } from "react-router";
 
 import * as Step from "./steps";
-import { useWizardForm, WIZARD_STORAGE_ERROR } from "./useWizardForm";
-import { ADOPTION_STEPS, type AdoptionStepId, type FormData } from "@abrigo/contracts/adoption-form";
+import { useWizardForm, WIZARD_STORAGE_ERROR, type DraftAnswers, type WizardStepProps } from "./useWizardForm";
+import { ADOPTION_STEPS, type AdoptionStepId } from "@abrigo/contracts/adoption-form";
 
 import { Button, ButtonLink } from "@jaci/ui/Button";
 import * as CardComponent from "@jaci/ui/Card";
@@ -155,7 +155,7 @@ const STEP_VIEWS = {
     description: "Estamos chegando ao fim. Confira as informações desta última etapa.",
   },
 } satisfies Record<AdoptionStepId, {
-  Component: React.ComponentType<React.ComponentProps<typeof Step.Step1DadosPessoais>>;
+  Component: React.ComponentType<WizardStepProps>;
   description: string;
 }>;
 
@@ -205,7 +205,7 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
       try {
         const savedData = sessionStorage.getItem(WIZARD_STORAGE_KEYS.formData);
         if (!savedData) return false;
-        const savedForm: Partial<FormData> = JSON.parse(savedData);
+        const savedForm: DraftAnswers = JSON.parse(savedData);
         return Object.values(savedForm).some(
           (value) => String(value ?? "").trim() !== "",
         );
@@ -297,14 +297,6 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
     }
   }, [showWarning, onStorageError, isSubmitted]);
 
-  // pré-preencher nome do pet
-  const handleUpdateField = React.useCallback(
-    (field: keyof FormData, value: string | number) => {
-      updateField(field, value);
-    },
-    [updateField],
-  );
-
   React.useEffect(() => {
     if (!isSubmitted && petName && !formData.animal_especifico) {
       updateField("animal_especifico", petName);
@@ -359,7 +351,7 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
   const stepProps = {
     formData,
     errors,
-    updateField: handleUpdateField,
+    updateField,
   };
 
   const { id: stepId, label: stepLabel } = ADOPTION_STEPS[currentStep];

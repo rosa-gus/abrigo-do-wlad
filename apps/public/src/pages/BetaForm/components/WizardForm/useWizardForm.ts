@@ -1,6 +1,6 @@
 import * as React from "react";
 import { z } from "zod";
-import { ADOPTION_STEPS, adoptionFormSchema, type FormData } from "@abrigo/contracts/adoption-form";
+import { ADOPTION_STEPS, adoptionFormSchema } from "@abrigo/contracts/adoption-form";
 import { useNavigate, useParams } from "react-router";
 
 import { ADOPTION_IDEMPOTENCY_STORAGE_KEY } from "./submission";
@@ -10,9 +10,22 @@ export interface FieldError {
   [key: string]: string;
 }
 
+export type AnswerField = keyof typeof adoptionFormSchema.shape;
+export type DraftAnswers = Partial<Record<AnswerField, string | number>>;
+
+export interface WizardStepProps {
+  formData: DraftAnswers;
+  errors: FieldError;
+  updateField: (field: AnswerField, value: string | number) => void;
+}
+
 export const WIZARD_STORAGE_ERROR = "Não foi possível recuperar ou salvar o preenchimento neste navegador. As respostas que aparecem na tela continuam nesta aba, mas podem ser perdidas se você recarregar ou fechar a página.";
 
-function readSavedWizard() {
+function readSavedWizard(): {
+  formData: DraftAnswers;
+  highestStep: number;
+  storageError: string | null;
+} {
   try {
     const saved = sessionStorage.getItem(WIZARD_STORAGE_KEYS.formData);
     const data: unknown = saved ? JSON.parse(saved) : {};
@@ -22,12 +35,12 @@ function readSavedWizard() {
     }
     const savedStep = Number(sessionStorage.getItem(WIZARD_STORAGE_KEYS.highestStep) ?? 0);
     return {
-      formData: data as Partial<FormData>,
+      formData: data as DraftAnswers,
       highestStep: Number.isInteger(savedStep) && savedStep >= 0 && savedStep < ADOPTION_STEPS.length ? savedStep : 0,
-      storageError: null as string | null,
+      storageError: null,
     };
   } catch {
-    return { formData: {} as Partial<FormData>, highestStep: 0, storageError: WIZARD_STORAGE_ERROR };
+    return { formData: {}, highestStep: 0, storageError: WIZARD_STORAGE_ERROR };
   }
 }
 
@@ -144,12 +157,12 @@ export function useWizardForm() {
   }, [formData, navigate]);
 
   const updateField = React.useCallback(
-    (field: keyof FormData, value: string | number) => {
+    (field: AnswerField, value: string | number) => {
       setFormData((prev) => ({ ...prev, [field]: value }));
       // Limpar erro do campo quando o usuário altera
       setErrors((prev) => {
         const next = { ...prev };
-        delete next[field as string];
+        delete next[field];
         return next;
       });
     },
@@ -228,7 +241,7 @@ export function useWizardForm() {
   }, []);
 
   const fillFormWithSampleData = React.useCallback(
-    (sampleData: Omit<FormData, "captchaToken">) => {
+    (sampleData: z.output<typeof adoptionFormSchema>) => {
       setFormData(sampleData);
       setErrors({});
       setHighestCompletedStep(0);
