@@ -235,10 +235,17 @@ Animação de transição entre steps:
 
 ## Como alterar um campo ou uma etapa
 
-- Edite a validação em `packages/contracts/src/adoption-form.ts` e declare a pergunta em `QuestionFields` na etapa correspondente. Para rádio e select, defina as alternativas em `packages/contracts/src/adoption-options.ts`. O schema e o controle usam as opções da mesma chave.
+- Declare a pergunta em `QuestionFields` e a validação no schema da versão correspondente. Os arquivos da versão inicial são `packages/contracts/src/adoption-form-v1.ts` e `packages/contracts/src/adoption-options-v1.ts`. Para rádio e select, o schema e o controle usam as opções da mesma chave.
 - Ao adicionar um campo, declare seu armazenamento em `packages/backend/src/adapters/adoption/field-storage.ts`. Use `encrypted` para o bloco criptografado e `document` para um campo na raiz do documento.
-- Ao adicionar uma etapa, registre seu ID, título e schema em `ADOPTION_STEPS`. Use esse ID para cadastrar o componente e a descrição em `STEP_VIEWS` e a seção da ficha em `REVIEW_SECTIONS`, no painel. A ordem é compartilhada e a ficha impressa usa as mesmas seções do painel.
+- Ao adicionar uma etapa, registre seu ID, título e schema na versão do questionário. Use esse ID para cadastrar o componente e a descrição em `STEP_VIEWS` e a seção da ficha em `reviewSteps.ts`, no painel. A ficha impressa usa as mesmas seções do painel.
 - A etapa **Sobre a Adoção** também usa os rótulos das alternativas na ficha e na impressão. Valores antigos sem alternativa correspondente aparecem como foram armazenados.
+
+### Mudanças incompatíveis
+
+- Registre um novo schema em `ADOPTION_FORM_VERSIONS` ao adicionar campos obrigatórios, retirar campos ou alterar valores aceitos, padrões ou normalização. Mantenha o schema anterior disponível para que abas já abertas e reenvios continuem usando a validação original.
+- O rascunho guarda o ID da última etapa liberada e a versão do questionário. Na retomada, o wizard reaproveita as respostas reconhecidas e revalida as etapas anteriores. Rascunhos do formato antigo são lidos pela ordem original da versão 1.
+- A chave de idempotência e a versão da tentativa são guardadas juntas. Enquanto o envio estiver sem confirmação, suas respostas continuam disponíveis para a validação original.
+- Registre as seções históricas em `apps/admin/src/components/AdoptionApplicationDetails/reviewSteps.ts` e preserve os campos antigos em `ADOPTION_DETAIL_FIELDS`. Use outra chave quando a pergunta passar a ter um significado diferente.
 
 ---
 

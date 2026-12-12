@@ -97,6 +97,8 @@ export function Step1DadosPessoais(props: WizardStepProps) {
             autoComplete="tel"
             value={formData.telefone || ""}
             onChange={handlePhoneChange}
+            aria-invalid={errors.telefone ? true : undefined}
+            aria-describedby={errors.telefone ? "telefone-error" : undefined}
             placeholder="(XX) XXXXX-XXXX"
             maxLength={15}
           />

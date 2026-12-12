@@ -3,9 +3,10 @@ import { test, vi } from "vitest";
 
 import {
   ADOPTION_IDEMPOTENCY_STORAGE_KEY,
+  AdoptionValidationError,
   clearIdempotencyKey,
   getAdoptionApplicationId,
-  getOrCreateIdempotencyKey,
+  getOrCreateAdoptionAttempt,
   sendAdoptionApplication,
 } from "./submission";
 
@@ -19,7 +20,7 @@ test("aborts an unconfirmed submission after 30 seconds and releases its timer",
     });
   }));
   try {
-    const result = sendAdoptionApplication({ captchaToken: "synthetic" }, "retry-key");
+    const result = sendAdoptionApplication({ captchaToken: "synthetic" }, { idempotencyKey: "retry-key", formVersion: 1 });
     const rejected = assert.rejects(result, /demorou para confirmar/);
     await vi.advanceTimersByTimeAsync(30_000);
     await rejected;
@@ -49,16 +50,17 @@ function createMemoryStorage(): Storage {
 test("reuses the idempotency key until the submission succeeds", () => {
   const storage = createMemoryStorage();
 
-  const firstKey = getOrCreateIdempotencyKey(storage);
-  const retryKey = getOrCreateIdempotencyKey(storage);
+  const firstAttempt = getOrCreateAdoptionAttempt(storage);
+  const retry = getOrCreateAdoptionAttempt(storage);
 
-  assert.match(firstKey, /^[0-9a-f-]{36}$/i);
-  assert.equal(retryKey, firstKey);
-  assert.equal(storage.getItem(ADOPTION_IDEMPOTENCY_STORAGE_KEY), firstKey);
+  assert.match(firstAttempt.idempotencyKey, /^[0-9a-f-]{36}$/i);
+  assert.deepEqual(retry, firstAttempt);
+  assert.equal(firstAttempt.formVersion, 1);
+  assert.deepEqual(JSON.parse(storage.getItem(ADOPTION_IDEMPOTENCY_STORAGE_KEY)!), firstAttempt);
 
   clearIdempotencyKey(storage);
   assert.equal(storage.getItem(ADOPTION_IDEMPOTENCY_STORAGE_KEY), null);
-  assert.notEqual(getOrCreateIdempotencyKey(storage), firstKey);
+  assert.notEqual(getOrCreateAdoptionAttempt(storage).idempotencyKey, firstAttempt.idempotencyKey);
 });
 
 test("trims a previously stored idempotency key", () => {
@@ -66,7 +68,7 @@ test("trims a previously stored idempotency key", () => {
   const savedKey = "123e4567-e89b-42d3-a456-426614174000";
   storage.setItem(ADOPTION_IDEMPOTENCY_STORAGE_KEY, `  ${savedKey}  `);
 
-  assert.equal(getOrCreateIdempotencyKey(storage), savedKey);
+  assert.deepEqual(getOrCreateAdoptionAttempt(storage), { idempotencyKey: savedKey, formVersion: 1 });
 });
 
 test("creates a key when session storage is unavailable", () => {
@@ -82,7 +84,7 @@ test("creates a key when session storage is unavailable", () => {
     },
   } as unknown as Storage;
 
-  assert.match(getOrCreateIdempotencyKey(unavailableStorage), /^[0-9a-f-]{36}$/i);
+  assert.match(getOrCreateAdoptionAttempt(unavailableStorage).idempotencyKey, /^[0-9a-f-]{36}$/i);
   assert.doesNotThrow(() => clearIdempotencyKey(unavailableStorage));
 });
 
@@ -137,6 +139,27 @@ test("surfaces the API error message when submission fails", async () => {
     () => getAdoptionApplicationId(response),
     /Too many requests/,
   );
+});
+
+test("extracts field and form errors from the API validation tree", async () => {
+  const response = Response.json({
+    message: "Validation failed",
+    errors: {
+      errors: ["Revise a candidatura."],
+      properties: {
+        email: { errors: ["", "Informe outro e-mail.", "Outra mensagem."] },
+        telefone: { errors: null },
+        endereco: null,
+      },
+    },
+  }, { status: 400 });
+
+  await assert.rejects(getAdoptionApplicationId(response), (error: unknown) => {
+    assert.ok(error instanceof AdoptionValidationError);
+    assert.equal(error.formError, "Revise a candidatura.");
+    assert.deepEqual(error.fieldErrors, { email: "Informe outro e-mail." });
+    return true;
+  });
 });
 
 test("uses the fallback message when the API error is empty", async () => {

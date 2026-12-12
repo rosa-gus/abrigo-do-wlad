@@ -12,7 +12,8 @@ import {
 } from "./FieldControls";
 import { useFieldContext } from "./FieldContext";
 import { FieldWrapper } from "./FieldWrapper";
-import type { AnswerField, WizardStepProps } from "./useWizardForm";
+import type { WizardStepProps } from "./useWizardForm";
+import type { AnswerField } from "./wizardStorage";
 import styles from "./WizardForm.module.css";
 
 type ChoiceField = keyof typeof ADOPTION_OPTIONS;

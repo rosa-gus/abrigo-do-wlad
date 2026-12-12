@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { adoptionFormSchema } from "./adoption-form";
+import type { AdoptionFormVersion } from "./adoption-form";
 
 export const adoptionStatusSchema = z.enum(["pending", "approved", "rejected"]);
 export type AdoptionStatus = z.infer<typeof adoptionStatusSchema>;
@@ -16,6 +16,9 @@ export interface AdoptionRequestSummary {
 }
 
 export interface AdoptionRequest extends AdoptionRequestSummary {
+  formVersion?: AdoptionFormVersion;
+  originalExpiresAt?: string;
+  decisionExpiresAt?: string;
   idade?: number | string;
   estado_civil?: string;
   profissao?: string;
@@ -84,7 +87,21 @@ export interface AdoptionRequest extends AdoptionRequestSummary {
 }
 
 export const ADOPTION_SUMMARY_FIELDS = ["id", "revision", "nome_adotante", "telefone", "animal_especifico", "status", "submittedAt", "expiresAt"] as const;
-export const ADOPTION_DETAIL_FIELDS: readonly string[] = [
-  ...Object.keys(adoptionFormSchema.shape),
-  "id", "revision", "status", "submittedAt", "expiresAt", "originalExpiresAt", "decisionExpiresAt",
-];
+// Keep historical answers in the detail whitelist when the public form retires a field.
+export const ADOPTION_DETAIL_FIELDS = [
+  "nome_adotante", "idade", "estado_civil", "profissao", "empresa",
+  "endereco", "telefone", "email", "redes_sociais", "qtd_adultos",
+  "criancas", "renda_mensal", "acordo", "alergia", "motivo",
+  "animal_especifico", "porte", "sexo", "idade_animal", "personalidade",
+  "atividade", "responsavel", "horas_sozinho", "passeios", "tipo_moradia",
+  "proprietario_permite", "detalhes_moradia", "moradores", "areas_frequentar", "periodos",
+  "dormir", "acesso", "outros_animais", "castrados", "ja_teve",
+  "destino_antigos", "veterinario", "racao", "coleira", "ciencia_adaptacao",
+  "tempo_adaptacao", "adestrador", "motivo_nao_adestrar", "carro", "financeiro_vet",
+  "vacinas", "gasto_mensal", "divulgacao", "noticias", "visitas",
+  "fotos_adocao", "contribuicao", "compromisso_vida", "gravidez", "viagem",
+  "mudanca_menor", "mudanca_longe", "separacao", "falecimento", "perder",
+  "doenca", "morder", "destruicao", "xixi_errado", "enxoval",
+  "devolucao", "termo_nao_repassar", "obs",
+  "id", "revision", "status", "submittedAt", "expiresAt", "originalExpiresAt", "decisionExpiresAt", "formVersion",
+] as const satisfies readonly (keyof AdoptionRequest)[];

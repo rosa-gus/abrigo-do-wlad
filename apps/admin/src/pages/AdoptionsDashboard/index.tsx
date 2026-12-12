@@ -35,10 +35,8 @@ import { Separator } from "@jaci/ui/Separator";
 import { Toggle } from "@jaci/ui/Toggle";
 import { getSystemSettings, updateSystemSettings } from "../../services/systemSettings";
 import { ApiError } from "../../services/api";
-import {
-  ADOPTION_REVIEW_STEPS,
-  AdoptionDetailsSection,
-} from "../../components/AdoptionApplicationDetails";
+import { AdoptionDetailsSection } from "../../components/AdoptionApplicationDetails";
+import { getAdoptionReviewSteps, type AdoptionReviewStep } from "../../components/AdoptionApplicationDetails/reviewSteps";
 import {
   getAdoptionApplication,
   getAdoptionApplicationsPage,
@@ -63,11 +61,13 @@ interface ExpirationPresentation {
 const DAY_IN_MS = 86_400_000;
 
 interface ReviewSectionNavigationProps {
+  steps: readonly AdoptionReviewStep[];
   activeStep: number;
   onStepChange: (step: number) => void;
 }
 
 function ReviewSectionNavigation({
+  steps,
   activeStep,
   onStepChange,
 }: ReviewSectionNavigationProps) {
@@ -99,7 +99,7 @@ function ReviewSectionNavigation({
           <SelectContent>
             <SelectGroup>
               <SelectLabel>Seções da ficha</SelectLabel>
-              {ADOPTION_REVIEW_STEPS.map(({ id, label }, index) => (
+              {steps.map(({ id, label }, index) => (
                 <SelectItem
                   key={id}
                   value={String(index)}
@@ -119,7 +119,7 @@ function ReviewSectionNavigation({
       >
         <p className={styles.sectionNavigationLabel}>Seções da ficha</p>
         <ol className={styles.sectionNavigationList}>
-          {ADOPTION_REVIEW_STEPS.map(({ id, label, icon: Icon }, index) => {
+          {steps.map(({ id, label, icon: Icon }, index) => {
             const isActive = activeStep === index;
 
             return (
@@ -468,8 +468,8 @@ export default function AdoptionsDashboard() {
     selectedReq?.telefone ?? selectedSummary?.telefone,
     selectedReq?.nome_adotante ?? selectedSummary?.nome_adotante,
   );
-  const currentReviewStep =
-    ADOPTION_REVIEW_STEPS[activeReviewStep] ?? ADOPTION_REVIEW_STEPS[0];
+  const reviewSteps = getAdoptionReviewSteps(selectedReq?.formVersion);
+  const currentReviewStep = reviewSteps[activeReviewStep] ?? reviewSteps[0];
 
   return (
     <div className={`${containerStyles.container} ${styles.container}`}>
@@ -840,6 +840,7 @@ export default function AdoptionsDashboard() {
             ) : (
               <div className={styles.workspaceLayout}>
                 <ReviewSectionNavigation
+                  steps={reviewSteps}
                   activeStep={activeReviewStep}
                   onStepChange={changeReviewStep}
                 />
@@ -854,7 +855,7 @@ export default function AdoptionsDashboard() {
                     <div>
                       <span className={styles.workspaceSectionEyebrow}>
                         Seção {activeReviewStep + 1} de{" "}
-                        {ADOPTION_REVIEW_STEPS.length}
+                        {reviewSteps.length}
                       </span>
                       <h3 id="active-review-section-title">
                         {currentReviewStep.label}
@@ -879,7 +880,7 @@ export default function AdoptionsDashboard() {
             <DialogFooter className={styles.workspaceFooter}>
               <div className={styles.workspaceFooterNavigation}>
                 <span className={styles.workspaceFooterProgress}>
-                  {activeReviewStep + 1} / {ADOPTION_REVIEW_STEPS.length}
+                  {activeReviewStep + 1} / {reviewSteps.length}
                 </span>
                 <Button
                   type="button"
@@ -898,12 +899,12 @@ export default function AdoptionsDashboard() {
                   size="sm"
                   rightIcon={<Lucide.ArrowRight size={17} />}
                   disabled={
-                    activeReviewStep === ADOPTION_REVIEW_STEPS.length - 1
+                    activeReviewStep === reviewSteps.length - 1
                   }
                   onClick={() =>
                     changeReviewStep(
                       Math.min(
-                        ADOPTION_REVIEW_STEPS.length - 1,
+                        reviewSteps.length - 1,
                         activeReviewStep + 1,
                       ),
                     )

@@ -3,10 +3,8 @@ import { ArrowLeft, Printer } from "lucide-react";
 import { useNavigate, useParams } from "react-router";
 import { Button } from "@jaci/ui/Button";
 import { Card, CardBody, CardContent, CardHeader, CardTitle } from "@jaci/ui/Card";
-import {
-  ADOPTION_REVIEW_STEPS,
-  AdoptionDetailsSection,
-} from "../../components/AdoptionApplicationDetails";
+import { AdoptionDetailsSection } from "../../components/AdoptionApplicationDetails";
+import { getAdoptionReviewSteps } from "../../components/AdoptionApplicationDetails/reviewSteps";
 import { getAdoptionApplication } from "../../services/adoptions";
 import type { AdoptionRequest } from "../../types/adoptions";
 import styles from "./AdoptionPrint.module.css";
@@ -124,7 +122,7 @@ export default function AdoptionPrint() {
         </header>
 
         <div className={styles.sections}>
-          {ADOPTION_REVIEW_STEPS.map((step) => (
+          {getAdoptionReviewSteps(application.formVersion).map((step) => (
             <AdoptionDetailsSection
               key={step.id}
               application={application}

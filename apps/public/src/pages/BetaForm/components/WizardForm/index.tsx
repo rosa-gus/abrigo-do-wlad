@@ -2,8 +2,8 @@ import * as React from "react";
 import { useSearchParams } from "react-router";
 
 import * as Step from "./steps";
-import { useWizardForm, WIZARD_STORAGE_ERROR, type DraftAnswers, type WizardStepProps } from "./useWizardForm";
-import { ADOPTION_STEPS, type AdoptionStepId } from "@abrigo/contracts/adoption-form";
+import { useWizardForm, WIZARD_STORAGE_ERROR, type WizardStepProps } from "./useWizardForm";
+import { ADOPTION_STEPS, CURRENT_ADOPTION_FORM_VERSION, resolveAdoptionFormVersion, type AdoptionStepId } from "@abrigo/contracts/adoption-form";
 
 import { Button, ButtonLink } from "@jaci/ui/Button";
 import * as CardComponent from "@jaci/ui/Card";
@@ -14,9 +14,11 @@ import { ExternalLink } from "@/components/common/ExternalLink";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { SAMPLE_ADOPTION_FORM_DATA } from "@/mocks/adoption";
 import {
+  AdoptionValidationError,
   clearIdempotencyKey,
   sendAdoptionApplication,
-  getOrCreateIdempotencyKey,
+  getOrCreateAdoptionAttempt,
+  readAdoptionAttempt,
   type AdoptionSubmissionResult,
 } from "./submission";
 import {
@@ -182,7 +184,7 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
   const [searchParams] = useSearchParams();
   const petName = searchParams.get("pet") || "";
   const isDesktop = useIsDesktop();
-  const submissionKeyRef = React.useRef<string | null>(null);
+  const [submissionAttempt, setSubmissionAttempt] = React.useState(() => readAdoptionAttempt());
   const submissionLockedRef = React.useRef(false);
   const submissionSucceededRef = React.useRef(false);
   const [warningStep, setWarningStep] = React.useState(0);
@@ -200,21 +202,6 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
 
   const restartConfirmedRef = React.useRef(false);
   const [showRestartDialog, setShowRestartDialog] = React.useState(false);
-  const [showResumeNotice, setShowResumeNotice] = React.useState<boolean>(
-    () => {
-      try {
-        const savedData = sessionStorage.getItem(WIZARD_STORAGE_KEYS.formData);
-        if (!savedData) return false;
-        const savedForm: DraftAnswers = JSON.parse(savedData);
-        return Object.values(savedForm).some(
-          (value) => String(value ?? "").trim() !== "",
-        );
-      } catch {
-        return false;
-      }
-    },
-  );
-
   const {
     currentStep,
     totalSteps,
@@ -223,6 +210,7 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
     isSubmitted,
     progress,
     formData,
+    restoredDraft,
     storageError,
     errors,
     validationAttempt,
@@ -231,15 +219,23 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
     prevStep,
     goToStep,
     validateAllSteps,
+    showSubmissionErrors,
     highestCompletedStep,
     resetForm,
     completeForm,
     fillFormWithSampleData,
-  } = useWizardForm();
+  } = useWizardForm(submissionAttempt?.formVersion);
+  const [showResumeNotice, setShowResumeNotice] = React.useState(restoredDraft);
+  const pendingVersion = submissionAttempt?.formVersion;
+  const canConfirmPreviousVersion =
+    pendingVersion !== undefined &&
+    pendingVersion !== CURRENT_ADOPTION_FORM_VERSION &&
+    resolveAdoptionFormVersion(pendingVersion) !== undefined;
 
   const hasAnswers = Object.values(formData).some(
     (value) => String(value ?? "").trim() !== "",
   );
+  const canRestart = hasAnswers || submissionAttempt !== null;
 
   React.useEffect(() => {
     const container = containerRef.current;
@@ -277,7 +273,7 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
   const handleRestart = () => {
     restartConfirmedRef.current = true;
     resetForm();
-    submissionKeyRef.current = null;
+    setSubmissionAttempt(null);
     submissionLockedRef.current = false;
     submissionSucceededRef.current = false;
     setSubmitError(null);
@@ -298,15 +294,21 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
   }, [showWarning, onStorageError, isSubmitted]);
 
   React.useEffect(() => {
-    if (!isSubmitted && petName && !formData.animal_especifico) {
+    if (!isSubmitted && !submissionAttempt && petName && !formData.animal_especifico) {
       updateField("animal_especifico", petName);
     }
-  }, [petName, formData.animal_especifico, updateField, isSubmitted]);
+  }, [petName, formData.animal_especifico, updateField, isSubmitted, submissionAttempt]);
 
-  const onSubmit = async (e: React.SubmitEvent) => {
-    e.preventDefault();
+  const submitApplication = async () => {
     if (submissionLockedRef.current) return;
-    const validatedData = validateAllSteps();
+    const formVersion = resolveAdoptionFormVersion(
+      submissionAttempt?.formVersion ?? CURRENT_ADOPTION_FORM_VERSION,
+    );
+    if (formVersion === undefined) {
+      setSubmitError("Esta versão do formulário não está disponível. Suas respostas continuam nesta aba.");
+      return;
+    }
+    const validatedData = validateAllSteps(formVersion);
     if (!validatedData) return;
     submissionLockedRef.current = true;
     setIsSubmitting(true);
@@ -316,14 +318,13 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
       const siteKey = import.meta.env.VITE_RECAPTCHA_PUBLIC_KEY;
 
       const token = await executeAdoptionRecaptcha(siteKey);
-      const idempotencyKey =
-        submissionKeyRef.current ?? getOrCreateIdempotencyKey();
-      submissionKeyRef.current = idempotencyKey;
+      const attempt = submissionAttempt ?? getOrCreateAdoptionAttempt();
+      setSubmissionAttempt(attempt);
 
-      const submissionResult = await sendAdoptionApplication({ ...validatedData, captchaToken: token }, idempotencyKey);
+      const submissionResult = await sendAdoptionApplication({ ...validatedData, captchaToken: token }, attempt);
       submissionSucceededRef.current = true;
       const cleared = completeForm();
-      submissionKeyRef.current = null;
+      setSubmissionAttempt(null);
       setShowResumeNotice(false);
 
       if (onSubmitSuccess) {
@@ -335,6 +336,10 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
         });
       }
     } catch (error) {
+      if (error instanceof AdoptionValidationError && showSubmissionErrors(error.fieldErrors)) {
+        setSubmitError(error.formError ?? null);
+        return;
+      }
       const message =
         error instanceof Error
           ? error.message
@@ -498,7 +503,7 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
               aria-describedby="sample-data-description"
               onClick={() => {
                 clearIdempotencyKey();
-                submissionKeyRef.current = null;
+                setSubmissionAttempt(null);
                 setSubmitError(null);
                 fillFormWithSampleData(SAMPLE_ADOPTION_FORM_DATA);
               }}
@@ -530,7 +535,7 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
           >
             <div className={styles.progressFill} style={{ width: `${progress}%` }} />
           </div>
-          {(highestCompletedStep > 0 || hasAnswers) && (
+          {(highestCompletedStep > 0 || canRestart) && (
             <div className={styles.formActions}>
               {highestCompletedStep > 0 && (
                 <details key={currentStep} className={styles.stepReview}>
@@ -560,7 +565,7 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
                   </nav>
                 </details>
               )}
-              {hasAnswers && (
+              {canRestart && (
                 <DialogComponent.DialogTrigger asChild>
                   <Button
                     type="button"
@@ -584,14 +589,22 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
         </header>
         <section key={currentStep} aria-labelledby="wizard-step-heading">
           {/* Form Content */}
-          <form onSubmit={onSubmit}>
+          <form onSubmit={(event) => {
+            event.preventDefault();
+            void submitApplication();
+          }}>
+            {canConfirmPreviousVersion && (
+              <Button type="button" disabled={isSubmitting || isSubmitted} onClick={() => void submitApplication()}>
+                Confirmar envio anterior
+              </Button>
+            )}
             <StepComponent {...stepProps} />
 
             {/* Error summary */}
             {Object.keys(errors).length > 0 && (
               <div className={styles.errorSummary}>
                 <Lucide.AlertTriangle size={18} />
-                <span>Preencha todos os campos obrigatórios antes de avançar.</span>
+                <span>Revise os campos indicados antes de avançar.</span>
               </div>
             )}
 

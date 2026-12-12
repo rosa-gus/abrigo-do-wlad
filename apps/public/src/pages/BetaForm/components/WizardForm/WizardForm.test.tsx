@@ -152,7 +152,8 @@ describe("WizardForm", () => {
   });
 
   it("pré-preenche o animal recebido pela URL", async () => {
-    sessionStorage.setItem(WIZARD_STORAGE_KEYS.highestStep, "2");
+    prepareLastStep();
+    sessionStorage.setItem(WIZARD_STORAGE_KEYS.formData, JSON.stringify({ ...VALID_ADOPTION_APPLICATION, animal_especifico: "" }));
 
     renderWizard("/beta/formulario/step/3?pet=Amora");
 
@@ -193,7 +194,8 @@ describe("WizardForm", () => {
   });
 
   it("bloqueia o envio quando a última etapa é inválida", async () => {
-    sessionStorage.setItem(WIZARD_STORAGE_KEYS.highestStep, "9");
+    prepareLastStep();
+    sessionStorage.setItem(WIZARD_STORAGE_KEYS.formData, JSON.stringify({ ...VALID_ADOPTION_APPLICATION, enxoval: "" }));
     const { execute } = installRecaptcha();
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
@@ -203,7 +205,7 @@ describe("WizardForm", () => {
     await user.click(screen.getByRole("button", { name: /Enviar Respostas/ }));
 
     expect(
-      screen.getByText(/Preencha todos os campos obrigatórios/),
+      screen.getByText(/Revise os campos indicados/),
     ).toBeInTheDocument();
     expect(execute).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
@@ -211,12 +213,16 @@ describe("WizardForm", () => {
 
   it("revalida etapas anteriores antes de enviar e leva à primeira resposta inválida", async () => {
     prepareLastStep();
-    sessionStorage.setItem(WIZARD_STORAGE_KEYS.formData, JSON.stringify({ ...VALID_ADOPTION_APPLICATION, nome_adotante: "   " }));
     const { execute } = installRecaptcha();
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderWizard("/beta/formulario/step/10");
+    await user.click(screen.getByText("Navegar pelas etapas"));
+    await user.click(screen.getByRole("button", { name: "1. Dados Pessoais" }));
+    await user.clear(screen.getByLabelText(/Nome do adotante/));
+    await user.click(screen.getByText("Navegar pelas etapas"));
+    await user.click(screen.getByRole("button", { name: "10. Finalização" }));
     await user.click(screen.getByRole("button", { name: /Enviar Respostas/ }));
     expect(await screen.findByLabelText(/Nome do adotante/)).toHaveFocus();
     expect(screen.getByText("Etapa 1 de 10")).toBeInTheDocument();
@@ -298,6 +304,7 @@ describe("WizardForm", () => {
       VALID_ADOPTION_APPLICATION.nome_adotante,
     );
     expect(body.captchaToken).toBe("captcha-final");
+    expect(body.formVersion).toBe(1);
     expect(
       sessionStorage.getItem(ADOPTION_IDEMPOTENCY_STORAGE_KEY),
     ).toBeNull();
@@ -310,7 +317,63 @@ describe("WizardForm", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
-  it("reutiliza a chave de idempotência ao tentar novamente após uma falha", async () => {
+  it("exibe os erros do servidor nas perguntas e leva o foco à primeira etapa afetada", async () => {
+    prepareLastStep();
+    installRecaptcha();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
+      message: "Validation failed",
+      errors: {
+        errors: [],
+        properties: {
+          moradores: { errors: ["Revise quem mora na residência."] },
+          email: { errors: ["Informe outro e-mail."] },
+          telefone: { errors: ["Revise o telefone."] },
+        },
+      },
+    }, { status: 400 })));
+    const user = userEvent.setup();
+
+    renderWizard("/beta/formulario/step/10");
+    await user.click(screen.getByRole("button", { name: /Enviar Respostas/ }));
+
+    const phone = await screen.findByLabelText(/Telefone/);
+    expect(phone).toHaveFocus();
+    expect(phone).toHaveAccessibleDescription("Revise o telefone.");
+    expect(phone).toHaveValue(VALID_ADOPTION_APPLICATION.telefone);
+    expect(screen.getByLabelText(/E-mail/)).toHaveAccessibleDescription("Informe outro e-mail.");
+    expect(screen.queryByText("Validation failed")).not.toBeInTheDocument();
+    fireEvent.change(phone, { target: { value: "11987654321" } });
+    expect(phone).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByText("Informe outro e-mail.")).toBeInTheDocument();
+
+    await user.click(screen.getByText("Navegar pelas etapas"));
+    await user.click(screen.getByRole("button", { name: "4. Rotina e Moradia" }));
+
+    expect(screen.getByText("Revise quem mora na residência.")).toBeInTheDocument();
+  });
+
+  it("mostra um erro geral quando nenhuma pergunta da resposta pode ser corrigida", async () => {
+    prepareLastStep();
+    installRecaptcha();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
+      message: "Validation failed",
+      errors: {
+        errors: ["Não foi possível validar este envio."],
+        properties: { captchaToken: { errors: ["Token inválido."] } },
+      },
+    }, { status: 400 })));
+    const user = userEvent.setup();
+
+    renderWizard("/beta/formulario/step/10");
+    await user.click(screen.getByRole("button", { name: /Enviar Respostas/ }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível validar este envio.");
+    expect(screen.getByText("Etapa 10 de 10")).toBeInTheDocument();
+    expect(screen.queryByText("Token inválido.")).not.toBeInTheDocument();
+  });
+
+  it("reutiliza a chave e a versão da tentativa após uma falha e a reabertura do wizard", async () => {
     prepareLastStep();
     installRecaptcha();
     const fetchMock = vi
@@ -329,14 +392,17 @@ describe("WizardForm", () => {
     const onSubmitSuccess = vi.fn();
     const user = userEvent.setup();
 
-    renderWizard("/beta/formulario/step/10", onSubmitSuccess);
+    const firstView = renderWizard("/beta/formulario/step/10", onSubmitSuccess);
     const submit = screen.getByRole("button", { name: /Enviar Respostas/ });
 
     await user.click(submit);
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Falha temporária",
     );
-    await user.click(submit);
+    firstView.unmount();
+    installRecaptcha("fresh-captcha");
+    renderWizard("/beta/formulario/step/10", onSubmitSuccess);
+    await user.click(screen.getByRole("button", { name: /Enviar Respostas/ }));
 
     await waitFor(() =>
       expect(onSubmitSuccess).toHaveBeenCalledWith({
@@ -351,5 +417,7 @@ describe("WizardForm", () => {
     expect(secondHeaders["Idempotency-Key"]).toBe(
       firstHeaders["Idempotency-Key"],
     );
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ formVersion: 1 });
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({ formVersion: 1, captchaToken: "fresh-captcha" });
   });
 });

@@ -8,7 +8,7 @@ import {
 import { encryptData } from "../encryption";
 import { encryptionCounterIncrement } from "../encryption-counters";
 import { sendEmail, generateAdoptionApplicationEmail } from "../email";
-import { fullFormSchema } from "@abrigo/contracts/adoption-form";
+import { ADOPTION_FORM_VERSIONS, resolveAdoptionFormVersion } from "@abrigo/contracts/adoption-form";
 import { z } from "zod";
 import { isAcceptingApplications } from "./availability";
 import { ADOPTION_FIELD_STORAGE } from "./field-storage";
@@ -31,8 +31,6 @@ import {
   ADOPTION_RECAPTCHA_ACTION,
   isAdoptionRecaptchaBypassed,
 } from "@abrigo/contracts/adoption-recaptcha";
-
-type AdoptionApplicationData = z.infer<typeof fullFormSchema>;
 
 const IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
 const UUID_V4_PATTERN =
@@ -67,7 +65,7 @@ export function isValidIdempotencyKey(value: string): boolean {
 
 export async function fingerprintApplication(data: Record<string, unknown>): Promise<string> {
   const canonical = JSON.stringify(Object.fromEntries(Object.keys(data).sort()
-    .filter((key) => key !== "captchaToken" && data[key] !== undefined)
+    .filter((key) => key !== "captchaToken" && key !== "formVersion" && data[key] !== undefined)
     .map((key) => [key, data[key]])));
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -144,7 +142,18 @@ export function createAdoptionApplicationHandler(
         });
       }
 
-      const validationResult = fullFormSchema.safeParse(rawData);
+      const requestedVersion = rawData && typeof rawData === "object" && "formVersion" in rawData
+        ? rawData.formVersion
+        : undefined;
+      const formVersion = resolveAdoptionFormVersion(requestedVersion);
+      if (formVersion === undefined) {
+        return jsonResponse(HTTP_STATUS.BAD_REQUEST, {
+          code: "UNSUPPORTED_FORM_VERSION",
+          message: "Esta versão do formulário não está disponível. Suas respostas continuam nesta aba.",
+        });
+      }
+
+      const validationResult = ADOPTION_FORM_VERSIONS[formVersion].submissionSchema.safeParse(rawData);
 
       if (!validationResult.success) {
         return jsonResponse(HTTP_STATUS.BAD_REQUEST, {
@@ -153,7 +162,6 @@ export function createAdoptionApplicationHandler(
         });
       }
 
-      const data: AdoptionApplicationData = validationResult.data;
       // Read current settings on every submission, including from already-open tabs.
       let acceptingApplications: boolean;
       try {
@@ -169,7 +177,7 @@ export function createAdoptionApplicationHandler(
         });
       }
 
-      const { captchaToken, ...rawApplicationData } = data;
+      const { captchaToken, ...rawApplicationData } = validationResult.data;
       if (!isAdoptionRecaptchaBypassed()) {
         const recaptchaSecret = getEnvValue(env, "RECAPTCHA_SECRET_KEY");
         if (!recaptchaSecret) {
@@ -218,6 +226,7 @@ export function createAdoptionApplicationHandler(
       const notificationAttemptId = crypto.randomUUID();
       const documentData = {
         ...documentFields,
+        formVersion,
         requestFingerprint,
         notificationStatus: "pending",
         notificationEmailSent: false,
@@ -257,7 +266,10 @@ export function createAdoptionApplicationHandler(
       try {
         const document = await firestore.getDocument(`adoption_application/${applicationId}`);
         if (!document) throw new Error("Saved application could not be read.");
-        if (duplicate && document.data.requestFingerprint !== requestFingerprint) {
+        if (duplicate && (
+          document.data.requestFingerprint !== requestFingerprint ||
+          resolveAdoptionFormVersion(document.data.formVersion) !== formVersion
+        )) {
           return jsonResponse(409, {
             code: "IDEMPOTENCY_CONTENT_MISMATCH",
             message: `A candidatura ${applicationId} já foi recebida, mas não foi possível confirmar estas respostas como as mesmas do envio original. As alterações não foram gravadas. Guarde o ID e entre em contato com o abrigo para corrigi-las.`,

@@ -6,7 +6,6 @@ import { FirestoreRestError, type FirestoreDocument } from "../_lib/firestore";
 import type { CloudflareEnv } from "../_lib/env";
 import {
   createAdoptionApplicationHandler,
-  fingerprintApplication,
   type AdoptionApplicationDependencies,
 } from "./create";
 
@@ -149,6 +148,7 @@ describe("adoption application runtime", () => {
       increments: [{ documentPath: "system/keys", fieldPath: ["keys", "key-v1", "counter"], amount: 1 }],
     });
     expect(document).toMatchObject({
+      formVersion: 1,
       sensitive: "synthetic-ciphertext",
       keyVersion: "key-v1",
       expiresAt: new Date("2026-09-20T12:00:00.000Z"),
@@ -189,17 +189,20 @@ describe("adoption application runtime", () => {
     expect(harness.verifyRecaptcha).not.toHaveBeenCalled();
   });
 
-  it("returns an idempotent success when Firestore reports a conflict", async () => {
+  it("confirms an explicit version-1 retry of a legacy record after a lost response", async () => {
     const createDocument = vi.fn(async () => {
       throw new FirestoreRestError("Already exists", 409);
     });
-    const requestFingerprint = await fingerprintApplication(buildValidAdoptionApplication());
+    const requestFingerprint = "b3935354a004e4bd87859c3e18e725a886130d168be9db144669888d1eed0c17";
     const harness = createHarness({
       createFirestoreClient: () => ({ createDocument, getDocument: async () => ({ id: IDEMPOTENCY_KEY, name: "saved", data: { requestFingerprint, notificationStatus: "sent" } }), updateDocument: async () => ({}) }),
     });
 
     const response = await harness.handler({
-      request: createRequest(),
+      request: createRequest(JSON.stringify({
+        ...buildValidAdoptionApplication({ captchaToken: "fresh-captcha" }),
+        formVersion: 1,
+      })),
       env: createEnv(),
     });
 
@@ -209,6 +212,19 @@ describe("adoption application runtime", () => {
       data: { id: IDEMPOTENCY_KEY, duplicate: true, notificationEmailSent: true },
     });
     expect(harness.sendNotification).not.toHaveBeenCalled();
+  });
+
+  it("rejects an unsupported form version before verification or persistence", async () => {
+    const harness = createHarness();
+    const response = await harness.handler({
+      request: createRequest(JSON.stringify({ ...buildValidAdoptionApplication(), formVersion: 999_999 })),
+      env: createEnv(),
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "UNSUPPORTED_FORM_VERSION" });
+    expect(harness.verifyRecaptcha).not.toHaveBeenCalled();
+    expect(harness.createDocument).not.toHaveBeenCalled();
   });
 
   it("rejects changed answers under an already-saved idempotency key", async () => {

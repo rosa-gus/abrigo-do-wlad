@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   VALID_STEP_1,
   VALID_STEP_2,
+  VALID_ADOPTION_APPLICATION,
 } from "../../../../test/fixtures/adoption";
 import { ADOPTION_IDEMPOTENCY_STORAGE_KEY } from "./submission";
 import { useWizardForm } from "./useWizardForm";
@@ -77,6 +78,22 @@ describe("useWizardForm", () => {
     expect(result.current.formData.nome_adotante).toBe(
       VALID_STEP_1.nome_adotante,
     );
+  });
+
+  it("restaura a etapa pelo ID e limita o avanço à primeira etapa inválida", () => {
+    sessionStorage.setItem(WIZARD_STORAGE_KEYS.draft, JSON.stringify({
+      formVersion: 1,
+      answers: { ...VALID_ADOPTION_APPLICATION, motivo: "" },
+      highestStepId: "finalizacao",
+    }));
+
+    const { result } = renderWizardHook("/beta/formulario/step/10");
+
+    expect(result.current.currentStep).toBe(2);
+    expect(result.current.highestCompletedStep).toBe(2);
+    expect(result.current.formData.motivo).toBe("");
+    expect(result.current.formData.obs).toBe(VALID_ADOPTION_APPLICATION.obs);
+    expect(result.current.formData).not.toHaveProperty("captchaToken");
   });
 
   it("ignora dados corrompidos salvos na sessão", () => {
@@ -157,7 +174,13 @@ describe("useWizardForm", () => {
       expect(result.current.highestCompletedStep).toBe(1);
     });
     expect(window.scrollTo).not.toHaveBeenCalled();
-    expect(sessionStorage.getItem(WIZARD_STORAGE_KEYS.highestStep)).toBe("1");
+    expect(JSON.parse(sessionStorage.getItem(WIZARD_STORAGE_KEYS.draft)!)).toEqual({
+      formVersion: 1,
+      answers: VALID_STEP_1,
+      highestStepId: "familia",
+    });
+    expect(sessionStorage.getItem(WIZARD_STORAGE_KEYS.formData)).toBeNull();
+    expect(sessionStorage.getItem(WIZARD_STORAGE_KEYS.highestStep)).toBeNull();
   });
 
   it("permanece na etapa quando a validação falha", () => {
@@ -174,6 +197,7 @@ describe("useWizardForm", () => {
   });
 
   it("volta e navega apenas entre etapas já liberadas", async () => {
+    sessionStorage.setItem(WIZARD_STORAGE_KEYS.formData, JSON.stringify(VALID_ADOPTION_APPLICATION));
     sessionStorage.setItem(WIZARD_STORAGE_KEYS.highestStep, "3");
     const { result } = renderWizardHook("/beta/formulario/step/2");
 

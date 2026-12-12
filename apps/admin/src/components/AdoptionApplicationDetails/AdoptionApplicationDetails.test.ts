@@ -1,26 +1,33 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
-import { ADOPTION_STEPS, step1Schema, step2Schema } from "@abrigo/contracts/adoption-form";
-import { ADOPTION_REVIEW_STEPS, AdoptionDetailsSection } from ".";
+import { ADOPTION_FORM_VERSIONS, step1Schema, step2Schema } from "@abrigo/contracts/adoption-form";
+import { ADOPTION_DETAIL_FIELDS } from "@abrigo/contracts/adoptions";
+import { AdoptionDetailsSection } from ".";
+import { getAdoptionReviewSteps } from "./reviewSteps";
+
+const reviewSteps = getAdoptionReviewSteps(1);
 
 describe("adoption application review metadata", () => {
-  test("covers every field from the public adoption form exactly once", () => {
-    const formFields = ADOPTION_STEPS.flatMap(({ schema }) => Object.keys(schema.shape));
-    const reviewFields = ADOPTION_REVIEW_STEPS.flatMap((step) =>
+  test("covers every historical version-1 answer in the review and API detail", () => {
+    const { steps } = ADOPTION_FORM_VERSIONS[1];
+    const formFields = steps.flatMap(({ schema }) => Object.keys(schema.shape));
+    const reviewFields = reviewSteps.flatMap((step) =>
       step.fields.map((field) => field.key),
     );
 
     expect(new Set(reviewFields).size).toBe(reviewFields.length);
     expect(new Set(reviewFields)).toEqual(new Set(formFields));
-    expect(ADOPTION_REVIEW_STEPS.map(({ id }) => id)).toEqual(ADOPTION_STEPS.map(({ id }) => id));
-    for (const [index, { schema }] of ADOPTION_STEPS.entries()) {
-      expect(ADOPTION_REVIEW_STEPS[index].fields.map(({ key }) => key)).toEqual(Object.keys(schema.shape));
+    expect(ADOPTION_DETAIL_FIELDS).toEqual(expect.arrayContaining(formFields));
+    expect(getAdoptionReviewSteps()).toBe(reviewSteps);
+    expect(reviewSteps.map(({ id }) => id)).toEqual(steps.map(({ id }) => id));
+    for (const [index, { schema }] of steps.entries()) {
+      expect(reviewSteps[index].fields.map(({ key }) => key)).toEqual(Object.keys(schema.shape));
     }
   });
 
   test("displays the shared adoption option label and preserves a legacy answer", () => {
-    const step = ADOPTION_REVIEW_STEPS.find(({ id }) => id === "adocao")!;
+    const step = reviewSteps.find(({ id }) => id === "adocao")!;
     const html = renderToStaticMarkup(createElement(AdoptionDetailsSection, {
       application: { id: "application-options", porte: "Medio", personalidade: "Resposta antiga" },
       step,
@@ -31,7 +38,7 @@ describe("adoption application review metadata", () => {
   });
 
   test("renders each question and answer as semantic definition data", () => {
-    const step = ADOPTION_REVIEW_STEPS[0];
+    const step = reviewSteps[0];
     const html = renderToStaticMarkup(createElement(AdoptionDetailsSection, {
       application: {
         id: "application-test",
@@ -56,7 +63,7 @@ describe("adoption application review metadata", () => {
       qtd_adultos: step2Schema.shape.qtd_adultos.parse("2"),
     };
 
-    const html = ADOPTION_REVIEW_STEPS.slice(0, 2).map((step) =>
+    const html = reviewSteps.slice(0, 2).map((step) =>
       renderToStaticMarkup(createElement(AdoptionDetailsSection, { application, step })),
     ).join("");
 
@@ -72,7 +79,7 @@ describe("adoption application review metadata", () => {
   ])("renders age %j without treating zero as missing", (idade, expected) => {
     const html = renderToStaticMarkup(createElement(AdoptionDetailsSection, {
       application: { id: "application-age", idade },
-      step: { ...ADOPTION_REVIEW_STEPS[0], fields: [{ key: "idade", label: "Idade" }] },
+      step: { ...reviewSteps[0], fields: [{ key: "idade", label: "Idade" }] },
     }));
 
     expect(html).toContain(`>${expected}</dd>`);

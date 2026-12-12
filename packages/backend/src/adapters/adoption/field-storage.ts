@@ -1,6 +1,8 @@
-import type { adoptionFormSchema } from "@abrigo/contracts/adoption-form";
+import type { ADOPTION_FORM_VERSIONS, AdoptionFormVersion } from "@abrigo/contracts/adoption-form";
 
-type AdoptionField = keyof typeof adoptionFormSchema.shape;
+type AdoptionField = {
+  [Version in AdoptionFormVersion]: keyof (typeof ADOPTION_FORM_VERSIONS)[Version]["answersSchema"]["shape"];
+}[AdoptionFormVersion];
 type FieldStorage = "encrypted" | "document";
 
 export const ADOPTION_FIELD_STORAGE = {

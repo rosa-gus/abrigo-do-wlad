@@ -216,7 +216,9 @@ indisponível. Rotas de perfil baseadas diretamente no ID não fazem parte do
 contrato público.
 
 `POST /api/adoption/create` exige um cabeçalho `Idempotency-Key` com UUID v4.
-Tentativas repetidas com a mesma chave retornam a candidatura já registrada sem
+O corpo inclui `formVersion`, que seleciona o schema de validação. Clientes
+anteriores que omitem esse campo usam a versão 1. Um reenvio com a mesma chave,
+versão e respostas normalizadas confirma a candidatura já registrada sem
 duplicar o documento ou a notificação.
 
 Os dados sensíveis da candidatura são criptografados antes da persistência. O

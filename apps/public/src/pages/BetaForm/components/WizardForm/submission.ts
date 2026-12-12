@@ -1,35 +1,81 @@
+import {
+  CURRENT_ADOPTION_FORM_VERSION,
+  LEGACY_ADOPTION_FORM_VERSION,
+} from "@abrigo/contracts/adoption-form";
+
 interface AdoptionSubmissionPayload {
   message?: unknown;
   warning?: unknown;
+  errors?: unknown;
   data?: {
     id?: unknown;
     notificationEmailSent?: unknown;
   };
 }
 
+export class AdoptionValidationError extends Error {
+  readonly fieldErrors: Record<string, string>;
+  readonly formError?: string;
+
+  constructor(fieldErrors: Record<string, string>, formError?: string) {
+    super(formError ?? "O servidor não aceitou algumas respostas. Revise o formulário e tente novamente.");
+    this.fieldErrors = fieldErrors;
+    this.formError = formError;
+  }
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readErrorMessage(messages: unknown): string | undefined {
+  return Array.isArray(messages)
+    ? messages.find((message): message is string => typeof message === "string" && Boolean(message.trim()))
+    : undefined;
+}
+
 export const ADOPTION_IDEMPOTENCY_STORAGE_KEY =
   "adoptionSubmissionIdempotencyKey";
 
-export function getOrCreateIdempotencyKey(storage?: Storage): string {
+export interface AdoptionAttempt {
+  idempotencyKey: string;
+  formVersion: number;
+}
+
+export function readAdoptionAttempt(storage?: Storage): AdoptionAttempt | null {
   try {
     const saved = (storage ?? window.sessionStorage).getItem(ADOPTION_IDEMPOTENCY_STORAGE_KEY)?.trim();
+    if (!saved) return null;
+    if (!saved.startsWith("{")) {
+      return { idempotencyKey: saved, formVersion: LEGACY_ADOPTION_FORM_VERSION };
+    }
 
-    if (saved) {
-      return saved;
+    const attempt: unknown = JSON.parse(saved);
+    if (attempt && typeof attempt === "object" &&
+      "idempotencyKey" in attempt && typeof attempt.idempotencyKey === "string" && attempt.idempotencyKey &&
+      "formVersion" in attempt && typeof attempt.formVersion === "number" && Number.isSafeInteger(attempt.formVersion)
+    ) {
+      return { idempotencyKey: attempt.idempotencyKey, formVersion: attempt.formVersion };
     }
   } catch {
-    // The in-memory key held by the form still protects retries in this tab.
+    // Storage may be disabled or the saved attempt may be unreadable.
   }
+  return null;
+}
 
-  const key = crypto.randomUUID();
+export function getOrCreateAdoptionAttempt(storage?: Storage): AdoptionAttempt {
+  const attempt = readAdoptionAttempt(storage) ?? {
+    idempotencyKey: crypto.randomUUID(),
+    formVersion: CURRENT_ADOPTION_FORM_VERSION,
+  };
 
   try {
-    (storage ?? window.sessionStorage).setItem(ADOPTION_IDEMPOTENCY_STORAGE_KEY, key);
+    (storage ?? window.sessionStorage).setItem(ADOPTION_IDEMPOTENCY_STORAGE_KEY, JSON.stringify(attempt));
   } catch {
-    // Some privacy modes disable sessionStorage.
+    // The in-memory attempt still protects retries in this tab.
   }
 
-  return key;
+  return attempt;
 }
 
 export function clearIdempotencyKey(storage?: Storage): void {
@@ -50,9 +96,7 @@ async function readPayload(
 ): Promise<AdoptionSubmissionPayload> {
   try {
     const payload: unknown = await response.json();
-    return typeof payload === "object" && payload !== null && !Array.isArray(payload)
-      ? payload as AdoptionSubmissionPayload
-      : {};
+    return isObject(payload) ? payload : {};
   } catch {
     return {};
   }
@@ -60,15 +104,15 @@ async function readPayload(
 
 export async function sendAdoptionApplication(
   payload: Record<string, unknown>,
-  idempotencyKey: string,
+  attempt: AdoptionAttempt,
 ): Promise<AdoptionSubmissionResult> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30_000);
   try {
     const response = await fetch("/api/adoption/create", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
-      body: JSON.stringify(payload),
+      headers: { "Content-Type": "application/json", "Idempotency-Key": attempt.idempotencyKey },
+      body: JSON.stringify({ ...payload, formVersion: attempt.formVersion }),
       signal: controller.signal,
     });
     return await getAdoptionApplicationId(response);
@@ -91,6 +135,20 @@ export async function getAdoptionApplicationId(
   const payload = await readPayload(response);
 
   if (!response.ok) {
+    if (response.status === 400 && isObject(payload.errors) && Array.isArray(payload.errors.errors)) {
+      const properties = isObject(payload.errors.properties) ? payload.errors.properties : {};
+      const fieldErrors = Object.fromEntries(
+        Object.entries(properties).flatMap(([field, issue]): [string, string][] => {
+          const message = isObject(issue) ? readErrorMessage(issue.errors) : undefined;
+          return message ? [[field, message]] : [];
+        }),
+      );
+      throw new AdoptionValidationError(
+        fieldErrors,
+        readErrorMessage(payload.errors.errors),
+      );
+    }
+
     throw new Error(
       typeof payload.message === "string" && payload.message.trim()
         ? payload.message

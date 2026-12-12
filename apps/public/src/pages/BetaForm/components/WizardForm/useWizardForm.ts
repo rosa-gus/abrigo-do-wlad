@@ -1,17 +1,20 @@
 import * as React from "react";
 import { z } from "zod";
-import { ADOPTION_STEPS, adoptionFormSchema } from "@abrigo/contracts/adoption-form";
+import { ADOPTION_FORM_VERSIONS, ADOPTION_STEPS, CURRENT_ADOPTION_FORM_VERSION, adoptionFormSchema, type AdoptionFormVersion } from "@abrigo/contracts/adoption-form";
 import { useNavigate, useParams } from "react-router";
 
 import { ADOPTION_IDEMPOTENCY_STORAGE_KEY } from "./submission";
-import { WIZARD_STORAGE_KEYS } from "./wizardStorage";
+import {
+  persistWizardDraft,
+  restoreWizardDraft,
+  WIZARD_STORAGE_KEYS,
+  type AnswerField,
+  type DraftAnswers,
+} from "./wizardStorage";
 
 export interface FieldError {
   [key: string]: string;
 }
-
-export type AnswerField = keyof typeof adoptionFormSchema.shape;
-export type DraftAnswers = Partial<Record<AnswerField, string | number>>;
 
 export interface WizardStepProps {
   formData: DraftAnswers;
@@ -21,30 +24,19 @@ export interface WizardStepProps {
 
 export const WIZARD_STORAGE_ERROR = "Não foi possível recuperar ou salvar o preenchimento neste navegador. As respostas que aparecem na tela continuam nesta aba, mas podem ser perdidas se você recarregar ou fechar a página.";
 
-function readSavedWizard(): {
+function readSavedWizard(pendingVersion: number | undefined): {
   formData: DraftAnswers;
   highestStep: number;
   storageError: string | null;
 } {
   try {
-    const saved = sessionStorage.getItem(WIZARD_STORAGE_KEYS.formData);
-    const data: unknown = saved ? JSON.parse(saved) : {};
-    if (typeof data !== "object" || data === null || Array.isArray(data)
-      || Object.values(data).some((value) => typeof value !== "string" && typeof value !== "number")) {
-      throw new Error("Invalid saved form");
-    }
-    const savedStep = Number(sessionStorage.getItem(WIZARD_STORAGE_KEYS.highestStep) ?? 0);
-    return {
-      formData: data as DraftAnswers,
-      highestStep: Number.isInteger(savedStep) && savedStep >= 0 && savedStep < ADOPTION_STEPS.length ? savedStep : 0,
-      storageError: null,
-    };
+    return { ...restoreWizardDraft(sessionStorage, pendingVersion), storageError: null };
   } catch {
     return { formData: {}, highestStep: 0, storageError: WIZARD_STORAGE_ERROR };
   }
 }
 
-export function useWizardForm() {
+export function useWizardForm(pendingVersion?: number) {
   const { step } = useParams<{ step: string }>();
   const navigate = useNavigate();
 
@@ -58,13 +50,14 @@ export function useWizardForm() {
     ADOPTION_STEPS.length - 1,
   );
 
-  const [savedWizard] = React.useState(readSavedWizard);
+  const [savedWizard] = React.useState(() => readSavedWizard(pendingVersion));
   const [formData, setFormData] = React.useState(savedWizard.formData);
   const [storageError, setStorageError] = React.useState(savedWizard.storageError);
   const submittedRef = React.useRef(false);
   const [isSubmitted, setIsSubmitted] = React.useState(false);
   const [validationAttempt, setValidationAttempt] = React.useState(0);
   const [errors, setErrors] = React.useState<FieldError>({});
+  const [submissionErrors, setSubmissionErrors] = React.useState<FieldError>({});
   const [highestCompletedStep, setHighestCompletedStep] = React.useState(savedWizard.highestStep);
 
   React.useEffect(() => {
@@ -82,26 +75,11 @@ export function useWizardForm() {
   React.useEffect(() => {
     if (submittedRef.current) return;
     try {
-      sessionStorage.setItem(
-        WIZARD_STORAGE_KEYS.formData,
-        JSON.stringify(formData),
-      );
+      persistWizardDraft(sessionStorage, formData, ADOPTION_STEPS[highestCompletedStep].id);
     } catch {
       setStorageError(WIZARD_STORAGE_ERROR);
     }
-  }, [formData]);
-
-  React.useEffect(() => {
-    if (submittedRef.current) return;
-    try {
-      sessionStorage.setItem(
-        WIZARD_STORAGE_KEYS.highestStep,
-        String(highestCompletedStep),
-      );
-    } catch {
-      setStorageError(WIZARD_STORAGE_ERROR);
-    }
-  }, [highestCompletedStep]);
+  }, [formData, highestCompletedStep]);
 
   const totalSteps = ADOPTION_STEPS.length;
   const isFirstStep = currentStep === 0;
@@ -136,8 +114,8 @@ export function useWizardForm() {
     return true;
   }, [currentStep, formData]);
 
-  const validateAllSteps = React.useCallback(() => {
-    const result = adoptionFormSchema.safeParse(formData);
+  const validateAllSteps = React.useCallback((formVersion: AdoptionFormVersion = CURRENT_ADOPTION_FORM_VERSION) => {
+    const result = ADOPTION_FORM_VERSIONS[formVersion].answersSchema.safeParse(formData);
     if (result.success) {
       setErrors({});
       return result.data;
@@ -156,11 +134,32 @@ export function useWizardForm() {
     return null;
   }, [formData, navigate]);
 
+  const showSubmissionErrors = React.useCallback((fieldErrors: FieldError): boolean => {
+    const fields = Object.keys(fieldErrors);
+    const firstStep = ADOPTION_STEPS.findIndex(({ schema }) =>
+      fields.some((field) => Object.hasOwn(schema.shape, field)),
+    );
+    setSubmissionErrors(fieldErrors);
+    if (firstStep === -1) return false;
+
+    setErrors({});
+    setHighestCompletedStep((step) => Math.max(step, firstStep));
+    setValidationAttempt((attempt) => attempt + 1);
+    navigate(`/beta/formulario/step/${firstStep + 1}`, { replace: true });
+    return true;
+  }, [navigate]);
+
   const updateField = React.useCallback(
     (field: AnswerField, value: string | number) => {
       setFormData((prev) => ({ ...prev, [field]: value }));
       // Limpar erro do campo quando o usuário altera
       setErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+      setSubmissionErrors((prev) => {
+        if (!Object.hasOwn(prev, field)) return prev;
         const next = { ...prev };
         delete next[field];
         return next;
@@ -197,6 +196,7 @@ export function useWizardForm() {
     submittedRef.current = false;
     setIsSubmitted(false);
     [
+      WIZARD_STORAGE_KEYS.draft,
       WIZARD_STORAGE_KEYS.formData,
       WIZARD_STORAGE_KEYS.highestStep,
       ADOPTION_IDEMPOTENCY_STORAGE_KEY,
@@ -209,6 +209,7 @@ export function useWizardForm() {
     });
     setFormData({});
     setErrors({});
+    setSubmissionErrors({});
     setHighestCompletedStep(0);
     navigate(`/beta/formulario/step/1`, { replace: true });
   }, [navigate]);
@@ -219,6 +220,7 @@ export function useWizardForm() {
     setIsSubmitted(true);
     setFormData({});
     setErrors({});
+    setSubmissionErrors({});
     setHighestCompletedStep(0);
     setValidationAttempt(0);
     let cleared = true;
@@ -244,10 +246,16 @@ export function useWizardForm() {
     (sampleData: z.output<typeof adoptionFormSchema>) => {
       setFormData(sampleData);
       setErrors({});
+      setSubmissionErrors({});
       setHighestCompletedStep(0);
       navigate("/beta/formulario/step/1", { replace: true });
     },
     [navigate],
+  );
+
+  const currentFields = ADOPTION_STEPS[currentStep].schema.shape;
+  const currentSubmissionErrors = Object.fromEntries(
+    Object.entries(submissionErrors).filter(([field]) => Object.hasOwn(currentFields, field)),
   );
 
   return {
@@ -258,8 +266,9 @@ export function useWizardForm() {
     isSubmitted,
     progress,
     formData,
+    restoredDraft: Object.values(savedWizard.formData).some((value) => String(value).trim() !== ""),
     storageError,
-    errors,
+    errors: { ...currentSubmissionErrors, ...errors },
     validationAttempt,
     updateField,
     nextStep,
@@ -267,6 +276,7 @@ export function useWizardForm() {
     goToStep,
     validateCurrentStep,
     validateAllSteps,
+    showSubmissionErrors,
     setErrors,
     highestCompletedStep,
     resetForm,
