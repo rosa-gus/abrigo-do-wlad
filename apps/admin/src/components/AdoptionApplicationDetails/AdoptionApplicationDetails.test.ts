@@ -1,19 +1,33 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
-import { step1Schema, step2Schema, stepSchemas } from "../../../../public/src/pages/BetaForm/components/WizardForm/schema";
+import { ADOPTION_STEPS, step1Schema, step2Schema } from "@abrigo/contracts/adoption-form";
 import { ADOPTION_REVIEW_STEPS, AdoptionDetailsSection } from ".";
 
 describe("adoption application review metadata", () => {
   test("covers every field from the public adoption form exactly once", () => {
-    const formFields = stepSchemas.flatMap((schema) => Object.keys(schema.shape));
+    const formFields = ADOPTION_STEPS.flatMap(({ schema }) => Object.keys(schema.shape));
     const reviewFields = ADOPTION_REVIEW_STEPS.flatMap((step) =>
       step.fields.map((field) => field.key),
     );
 
     expect(new Set(reviewFields).size).toBe(reviewFields.length);
     expect(new Set(reviewFields)).toEqual(new Set(formFields));
-    expect(ADOPTION_REVIEW_STEPS).toHaveLength(stepSchemas.length);
+    expect(ADOPTION_REVIEW_STEPS.map(({ id }) => id)).toEqual(ADOPTION_STEPS.map(({ id }) => id));
+    for (const [index, { schema }] of ADOPTION_STEPS.entries()) {
+      expect(ADOPTION_REVIEW_STEPS[index].fields.map(({ key }) => key)).toEqual(Object.keys(schema.shape));
+    }
+  });
+
+  test("displays the shared adoption option label and preserves a legacy answer", () => {
+    const step = ADOPTION_REVIEW_STEPS.find(({ id }) => id === "adocao")!;
+    const html = renderToStaticMarkup(createElement(AdoptionDetailsSection, {
+      application: { id: "application-options", porte: "Medio", personalidade: "Resposta antiga" },
+      step,
+    }));
+
+    expect(html).toContain(">Médio (15 a 20kgs)</dd>");
+    expect(html).toContain(">Resposta antiga</dd>");
   });
 
   test("renders each question and answer as semantic definition data", () => {

@@ -1,11 +1,9 @@
 import { FieldWrapper } from "../FieldWrapper";
-import type { FormData } from "@abrigo/contracts/adoption-form";
+import { ADOPTION_OPTION_DEFAULTS, ADOPTION_OPTIONS, type FormData } from "@abrigo/contracts/adoption-form";
 import type { FieldError } from "../useWizardForm";
 import styles from "../WizardForm.module.css";
 import * as SelectComponent from "@jaci/ui/Select";
-import * as RadioComponent from "@jaci/ui/RadioGroup";
-import { Label } from "@jaci/ui/Label";
-import { FieldRadioGroup, FieldSelectTrigger } from "../FieldControls";
+import { FieldRadioGroup, FieldRadioOptions, FieldSelectOptions, FieldSelectTrigger } from "../FieldControls";
 
 interface StepProps {
   formData: Partial<FormData>;
@@ -69,20 +67,7 @@ export function Step4Moradia({ formData, errors, updateField }: StepProps) {
           onValueChange={(val) => updateField("tipo_moradia", val)}
           className={styles.radioGroup}
         >
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem
-              value="Propria"
-              id="moradia_propria"
-            />
-            <Label htmlFor="moradia_propria">Própria</Label>
-          </div>
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem
-              value="Alugada"
-              id="moradia_alugada"
-            />
-            <Label htmlFor="moradia_alugada">Alugada</Label>
-          </div>
+          <FieldRadioOptions options={ADOPTION_OPTIONS.tipo_moradia} />
         </FieldRadioGroup>
       </FieldWrapper>
 
@@ -92,34 +77,11 @@ export function Step4Moradia({ formData, errors, updateField }: StepProps) {
         errors={errors}
       >
         <FieldRadioGroup
-          value={formData.proprietario_permite || "Nao aplica"}
+          value={formData.proprietario_permite || ADOPTION_OPTION_DEFAULTS.proprietario_permite}
           onValueChange={(val) => updateField("proprietario_permite", val)}
           className={styles.radioGroup}
         >
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Sim" id="proprietario_sim" />
-            <Label htmlFor="proprietario_sim">Sim</Label>
-          </div>
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Não" id="proprietario_nao" />
-            <Label htmlFor="proprietario_nao">Não</Label>
-          </div>
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem
-              value="Nao sei"
-              id="proprietario_nao_sei"
-            />
-            <Label htmlFor="proprietario_nao_sei">Não sei</Label>
-          </div>
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem
-              value="Nao aplica"
-              id="proprietario_nao_aplica"
-            />
-            <Label htmlFor="proprietario_nao_aplica">
-              Minha casa é própria
-            </Label>
-          </div>
+          <FieldRadioOptions options={ADOPTION_OPTIONS.proprietario_permite} />
         </FieldRadioGroup>
       </FieldWrapper>
 
@@ -137,45 +99,7 @@ export function Step4Moradia({ formData, errors, updateField }: StepProps) {
             <SelectComponent.SelectValue placeholder="Selecione" />
           </FieldSelectTrigger>
           <SelectComponent.SelectContent>
-            <SelectComponent.SelectItem value="Casa quintal">
-              Casa com quintal
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="Casa quintal compartilhado">
-              Casa com quintal Compartilhado
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="Casa sem quintal">
-              Casa sem quintal
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="Muros altos">
-              Casa com muros altos
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="Com Telas">
-              Casa com Telas nas janelas
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="Portao Fechado">
-              Telas no portão ou portão fechado
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="Tudo fechado">
-              Não tenho muros/telas mas deixarei fechado
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="Ap telas total">
-              Apartamento com telas em todas as janelas
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="Ap telas parcial">
-              Apartamento com telas exceto basculantes
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="Ap sem telas">
-              Apartamento sem telas e não colocarei
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="Ap colocarei">
-              Apartamento sem telas mas colocarei
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="Ap varanda fechada">
-              Apartamento com varanda fechada
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="Ap varanda aberta">
-              Apartamento com varanda aberta
-            </SelectComponent.SelectItem>
+            <FieldSelectOptions options={ADOPTION_OPTIONS.detalhes_moradia} />
           </SelectComponent.SelectContent>
         </SelectComponent.Select>
       </FieldWrapper>
@@ -251,18 +175,7 @@ export function Step4Moradia({ formData, errors, updateField }: StepProps) {
             <SelectComponent.SelectValue placeholder="Selecione" />
           </FieldSelectTrigger>
           <SelectComponent.SelectContent>
-            <SelectComponent.SelectItem value="Total">
-              Acesso total
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="Parcial">
-              Acesso total exceto alguns cômodos
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="Restrito">
-              Somente varanda/quintal
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="Outro">
-              Outro
-            </SelectComponent.SelectItem>
+            <FieldSelectOptions options={ADOPTION_OPTIONS.acesso} />
           </SelectComponent.SelectContent>
         </SelectComponent.Select>
       </FieldWrapper>

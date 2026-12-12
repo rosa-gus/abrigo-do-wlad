@@ -3,6 +3,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import AdoptionsDashboard from ".";
 import { getAdoptionApplication, getAdoptionApplicationsPage, updateAdoptionStatus } from "../../services/adoptions";
 import { ApiError } from "../../services/api";
+import { getSystemSettings } from "../../services/systemSettings";
 
 vi.mock("../../services/adoptions", () => ({
   getAdoptionApplicationsPage: vi.fn(),
@@ -10,14 +11,35 @@ vi.mock("../../services/adoptions", () => ({
   updateAdoptionStatus: vi.fn(),
 }));
 
+vi.mock("../../services/systemSettings", () => ({
+  getSystemSettings: vi.fn(),
+}));
+
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(getSystemSettings).mockResolvedValue({ acceptingApplications: true });
   vi.mocked(getAdoptionApplicationsPage).mockResolvedValue({ items: [{
     revision: "2026-11-16T10:00:00.123456Z",
     id: "application-1", nome_adotante: "Lívia", status: "approved",
     submittedAt: new Date(Date.now() - 86400000).toISOString(),
     expiresAt: new Date(Date.now() + 86400000).toISOString(),
   }], nextCursor: null });
+});
+
+test("retrying availability clears the load error and restores the switch", async () => {
+  const error = "Não foi possível carregar a disponibilidade das solicitações.";
+  vi.mocked(getSystemSettings).mockRejectedValueOnce(new Error("Network unavailable"));
+  render(<AdoptionsDashboard />);
+
+  await screen.findByText(error);
+  const toggle = screen.getByLabelText("Permitir novas solicitações");
+  expect(toggle).toBeDisabled();
+
+  fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
+  expect(screen.queryByText(error)).not.toBeInTheDocument();
+  expect(toggle).toHaveAttribute("aria-busy", "true");
+  await waitFor(() => expect(toggle).toBeEnabled());
+  expect(toggle).toHaveAttribute("aria-checked", "true");
 });
 
 test("reconsideration requires confirmation and keeps the first decision deadline", async () => {

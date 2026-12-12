@@ -11,6 +11,7 @@ import { sendEmail, generateAdoptionApplicationEmail } from "../email";
 import { fullFormSchema } from "@abrigo/contracts/adoption-form";
 import { z } from "zod";
 import { isAcceptingApplications } from "./availability";
+import { ADOPTION_FIELD_STORAGE } from "./field-storage";
 import { sanitizeFormFields, verifyRecaptcha } from "../security";
 import {
   ADOPTION_EXPIRATION_DAYS,
@@ -100,18 +101,6 @@ async function sendAdoptionApplicationEmail(
   }
 }
 
-const SENSITIVE_FIELDS = [
-  "nome_adotante",
-  "telefone",
-  "email",
-  "endereco",
-  "redes_sociais",
-  "renda_mensal",
-  "empresa",
-  "profissao",
-  "idade",
-];
-
 const defaultDependencies: AdoptionApplicationDependencies = {
   isAcceptingApplications,
   createFirestoreClient,
@@ -180,6 +169,7 @@ export function createAdoptionApplicationHandler(
         });
       }
 
+      const { captchaToken, ...rawApplicationData } = data;
       if (!isAdoptionRecaptchaBypassed()) {
         const recaptchaSecret = getEnvValue(env, "RECAPTCHA_SECRET_KEY");
         if (!recaptchaSecret) {
@@ -189,7 +179,7 @@ export function createAdoptionApplicationHandler(
         }
 
         const captchaValid = await dependencies.verifyRecaptcha(
-          data.captchaToken,
+          captchaToken,
           env,
           {
             expectedAction: ADOPTION_RECAPTCHA_ACTION,
@@ -203,19 +193,19 @@ export function createAdoptionApplicationHandler(
         }
       }
 
-      const rawApplicationData = Object.fromEntries(
-        Object.entries(data).filter(([key]) => key !== "captchaToken"),
-      );
       const requestFingerprint = await fingerprintApplication(rawApplicationData);
       const applicationData = sanitizeFormFields(rawApplicationData);
       const sensitiveData: Record<string, unknown> = {};
-      const publicData: Record<string, unknown> = {};
+      const documentFields: Record<string, unknown> = {};
 
-      for (const [key, value] of Object.entries(applicationData)) {
-        if (SENSITIVE_FIELDS.includes(key)) {
-          sensitiveData[key] = value;
+      for (const key of Object.keys(applicationData) as (keyof typeof applicationData)[]) {
+        const storage = ADOPTION_FIELD_STORAGE[key];
+        if (storage === "encrypted") {
+          sensitiveData[key] = applicationData[key];
+        } else if (storage === "document") {
+          documentFields[key] = applicationData[key];
         } else {
-          publicData[key] = value;
+          throw new Error("Missing adoption field storage classification.");
         }
       }
 
@@ -227,7 +217,7 @@ export function createAdoptionApplicationHandler(
 
       const notificationAttemptId = crypto.randomUUID();
       const documentData = {
-        ...publicData,
+        ...documentFields,
         requestFingerprint,
         notificationStatus: "pending",
         notificationEmailSent: false,

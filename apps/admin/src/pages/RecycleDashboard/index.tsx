@@ -9,6 +9,7 @@ import { EmptyState } from "@jaci/ui/EmptyState";
 import { getRecyclePointsPage, deleteRecyclePoint } from "../../services/recycle";
 import type { RecyclePoint } from "../../types/recycle";
 import { ListingFilters } from "../../components/ListingFilters";
+import { LoadedRecordsCallout } from "../../components/LoadedRecordsCallout";
 import { PUBLICATION_LABELS } from "@abrigo/contracts/entities";
 import { DeleteModal } from "../../components/DeleteModal";
 import { ErrorModal } from "../../components/ErrorModal";
@@ -271,12 +272,12 @@ export default function RecycleDashboard() {
         </>
       )}
 
-      {!loading && nextCursor && <div>
-        <p>A busca e os filtros consideram os registros carregados.</p>
-        <Button type="button" variant="outline" disabled={loadingMore} onClick={() => void loadMore()}>
-          {loadingMore ? "Carregando..." : "Carregar mais registros"}
-        </Button>
-      </div>}
+      <LoadedRecordsCallout
+        hasMore={Boolean(nextCursor)}
+        loading={loading}
+        loadingMore={loadingMore}
+        onLoadMore={() => void loadMore()}
+      />
 
       <DeleteModal
         isOpen={!!pointToDelete}

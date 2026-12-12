@@ -1,9 +1,9 @@
 import { FieldWrapper } from "../FieldWrapper";
-import type { FormData } from "@abrigo/contracts/adoption-form";
+import { ADOPTION_OPTIONS, type FormData } from "@abrigo/contracts/adoption-form";
 import type { FieldError } from "../useWizardForm";
 import styles from "../WizardForm.module.css";
 import * as SelectComponent from "@jaci/ui/Select";
-import { FieldSelectTrigger } from "../FieldControls";
+import { FieldSelectOptions, FieldSelectTrigger } from "../FieldControls";
 
 interface StepProps {
   formData: Partial<FormData>;
@@ -68,18 +68,7 @@ export function Step1DadosPessoais({
               <SelectComponent.SelectValue placeholder="Selecione" />
             </FieldSelectTrigger>
             <SelectComponent.SelectContent>
-              <SelectComponent.SelectItem value="Solteiro">
-                Solteiro (a)
-              </SelectComponent.SelectItem>
-              <SelectComponent.SelectItem value="Casado/Uniao">
-                Casado (a) ou União Estável
-              </SelectComponent.SelectItem>
-              <SelectComponent.SelectItem value="Separado">
-                Separado (a) ou divorciado (a)
-              </SelectComponent.SelectItem>
-              <SelectComponent.SelectItem value="Viuvo">
-                Viúvo (a)
-              </SelectComponent.SelectItem>
+              <FieldSelectOptions options={ADOPTION_OPTIONS.estado_civil} />
             </SelectComponent.SelectContent>
           </SelectComponent.Select>
         </FieldWrapper>

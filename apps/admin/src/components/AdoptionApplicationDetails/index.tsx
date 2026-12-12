@@ -1,3 +1,4 @@
+import { ADOPTION_OPTIONS, ADOPTION_STEPS, type AdoptionOption, type AdoptionStepId } from "@abrigo/contracts/adoption-form";
 import type { LucideIcon } from "lucide-react";
 import {
   CheckCircle,
@@ -20,16 +21,14 @@ interface AdoptionField {
 }
 
 export interface AdoptionReviewStep {
+  id: AdoptionStepId;
   label: string;
   icon: LucideIcon;
   fields: readonly AdoptionField[];
 }
 
-// Immutable review metadata is colocated with its renderer to prevent field-order drift.
-// eslint-disable-next-line react-refresh/only-export-components
-export const ADOPTION_REVIEW_STEPS: readonly AdoptionReviewStep[] = [
-  {
-    label: "Dados Pessoais",
+const REVIEW_SECTIONS: Record<AdoptionStepId, Pick<AdoptionReviewStep, "icon" | "fields">> = {
+  "dados-pessoais": {
     icon: User,
     fields: [
       { key: "nome_adotante", label: "1.1. Nome do adotante" },
@@ -43,8 +42,7 @@ export const ADOPTION_REVIEW_STEPS: readonly AdoptionReviewStep[] = [
       { key: "redes_sociais", label: "1.9. Perfil em redes sociais" },
     ],
   },
-  {
-    label: "Família e Renda",
+  "familia": {
     icon: Users,
     fields: [
       { key: "qtd_adultos", label: "2.1. Quantos adultos na casa?" },
@@ -54,8 +52,7 @@ export const ADOPTION_REVIEW_STEPS: readonly AdoptionReviewStep[] = [
       { key: "alergia", label: "2.5. Há alergia ou resistência a animais?" },
     ],
   },
-  {
-    label: "Sobre a Adoção",
+  "adocao": {
     icon: Dog,
     fields: [
       { key: "motivo", label: "3.1. Motivo da adoção" },
@@ -67,8 +64,7 @@ export const ADOPTION_REVIEW_STEPS: readonly AdoptionReviewStep[] = [
       { key: "atividade", label: "3.3.5. Atividade principal" },
     ],
   },
-  {
-    label: "Rotina e Moradia",
+  "moradia": {
     icon: Home,
     fields: [
       { key: "responsavel", label: "4.1. Principal responsável" },
@@ -84,8 +80,7 @@ export const ADOPTION_REVIEW_STEPS: readonly AdoptionReviewStep[] = [
       { key: "acesso", label: "4.11. Acesso aos cômodos" },
     ],
   },
-  {
-    label: "Histórico e Veterinário",
+  "historico": {
     icon: Stethoscope,
     fields: [
       { key: "outros_animais", label: "5.1. Tem outros animais?" },
@@ -96,8 +91,7 @@ export const ADOPTION_REVIEW_STEPS: readonly AdoptionReviewStep[] = [
       { key: "racao", label: "5.6. Ração pretendida" },
     ],
   },
-  {
-    label: "Responsabilidades",
+  "responsabilidades": {
     icon: ShieldCheck,
     fields: [
       { key: "coleira", label: "6.1. Coleira de identificação" },
@@ -111,8 +105,7 @@ export const ADOPTION_REVIEW_STEPS: readonly AdoptionReviewStep[] = [
       { key: "gasto_mensal", label: "6.9. Previsão de gasto mensal" },
     ],
   },
-  {
-    label: "Termos Finais",
+  "termos": {
     icon: FileText,
     fields: [
       { key: "divulgacao", label: "7.1. Onde viu a divulgação?" },
@@ -123,8 +116,7 @@ export const ADOPTION_REVIEW_STEPS: readonly AdoptionReviewStep[] = [
       { key: "compromisso_vida", label: "7.6. Preparado para o compromisso?" },
     ],
   },
-  {
-    label: "O que acontecerá se...",
+  "hipoteticas": {
     icon: HelpCircle,
     fields: [
       { key: "gravidez", label: "8.1. Alguém engravidar?" },
@@ -135,8 +127,7 @@ export const ADOPTION_REVIEW_STEPS: readonly AdoptionReviewStep[] = [
       { key: "falecimento", label: "8.6. Falecimento do responsável?" },
     ],
   },
-  {
-    label: "O que faria se o animal...",
+  "situacoes": {
     icon: MessageCircleQuestion,
     fields: [
       { key: "perder", label: "9.1. Se perdesse?" },
@@ -146,8 +137,7 @@ export const ADOPTION_REVIEW_STEPS: readonly AdoptionReviewStep[] = [
       { key: "xixi_errado", label: "9.5. Fizesse necessidades no lugar errado?" },
     ],
   },
-  {
-    label: "Finalização",
+  "finalizacao": {
     icon: CheckCircle,
     fields: [
       { key: "enxoval", label: "10.1. O que comprará para recebê-lo?" },
@@ -156,7 +146,24 @@ export const ADOPTION_REVIEW_STEPS: readonly AdoptionReviewStep[] = [
       { key: "obs", label: "10.4. Observações" },
     ],
   },
-];
+};
+
+export const ADOPTION_REVIEW_STEPS: readonly AdoptionReviewStep[] = ADOPTION_STEPS.map(
+  ({ id, label }) => ({ id, label, ...REVIEW_SECTIONS[id] }),
+);
+
+const reviewOptions: Partial<Record<keyof AdoptionRequest, readonly AdoptionOption[]>> = {
+  porte: ADOPTION_OPTIONS.porte,
+  sexo: ADOPTION_OPTIONS.sexo,
+  idade_animal: ADOPTION_OPTIONS.idade_animal,
+  personalidade: ADOPTION_OPTIONS.personalidade,
+  atividade: ADOPTION_OPTIONS.atividade,
+};
+
+function displayAnswer(application: AdoptionRequest, field: keyof AdoptionRequest) {
+  const value = application[field];
+  return reviewOptions[field]?.find((option) => option.value === value)?.label ?? value;
+}
 
 function splitFieldLabel(label: string): { number: string | null; question: string } {
   const match = label.match(/^((?:\d+\.)*\d+)\.\s+(.+)$/);
@@ -204,7 +211,7 @@ export function AdoptionDetailsSection({
           <DataItem
             key={field.key}
             label={field.label}
-            value={application[field.key]}
+            value={displayAnswer(application, field.key)}
           />
         ))}
       </dl>

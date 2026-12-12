@@ -1,5 +1,13 @@
 import { z } from "zod";
 
+import { ADOPTION_OPTION_DEFAULTS, ADOPTION_OPTIONS, type AdoptionOption } from "./adoption-options";
+
+export { ADOPTION_OPTION_DEFAULTS, ADOPTION_OPTIONS, type AdoptionOption } from "./adoption-options";
+
+function hasAdoptionOption(options: readonly AdoptionOption[], value: string): boolean {
+  return options.some((option) => option.value === value);
+}
+
 const ALLOWED_SOCIAL_DOMAINS = [
   "instagram.com",
   "tiktok.com",
@@ -47,7 +55,7 @@ export const step1Schema = z.object({
     })
     .trim()
     .min(1, "Selecione o estado civil")
-    .refine((value) => ["Solteiro", "Casado/Uniao", "Separado", "Viuvo"].includes(value), "Selecione uma opção válida."),
+    .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.estado_civil, value), "Selecione uma opção válida."),
   profissao: z
     .string({
       error: (issue) =>
@@ -195,7 +203,7 @@ export const step2Schema = z.object({
     })
     .trim()
     .min(1, "Selecione uma opção")
-    .refine((value) => ["Sim", "Não", "Talvez"].includes(value), "Selecione uma opção válida."),
+    .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.acordo, value), "Selecione uma opção válida."),
   alergia: z
     .string({
       error: (issue) =>
@@ -233,9 +241,9 @@ export const step3Schema = z.object({
     })
     .trim()
     .min(1, "Selecione o porte")
-    .refine((value) => ["Nao Importa", "Mini", "Pequeno", "Pequeno Médio", "Medio", "Grande"].includes(value), "Selecione uma opção válida."),
-  sexo: z.string().trim().default("Não importa")
-    .refine((value) => ["Fêmea", "Macho", "Não importa"].includes(value), "Selecione uma opção válida."),
+    .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.porte, value), "Selecione uma opção válida."),
+  sexo: z.string().trim().default(ADOPTION_OPTION_DEFAULTS.sexo)
+    .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.sexo, value), "Selecione uma opção válida."),
   idade_animal: z
     .string({
       error: (issue) =>
@@ -243,7 +251,7 @@ export const step3Schema = z.object({
     })
     .trim()
     .min(1, "Selecione a idade")
-    .refine((value) => ["Nao importa", "Filhote", "Adulto Jovem", "Adulto Maduro", "Idoso"].includes(value), "Selecione uma opção válida."),
+    .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.idade_animal, value), "Selecione uma opção válida."),
   personalidade: z
     .string({
       error: (issue) =>
@@ -253,7 +261,7 @@ export const step3Schema = z.object({
     })
     .trim()
     .min(1, "Selecione a personalidade")
-    .refine((value) => ["Brincalhao", "Super Ativo", "Independente", "Carente", "Grudinho", "Para Correr"].includes(value), "Selecione uma opção válida."),
+    .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.personalidade, value), "Selecione uma opção válida."),
   atividade: z
     .string({
       error: (issue) =>
@@ -263,7 +271,7 @@ export const step3Schema = z.object({
     })
     .trim()
     .min(1, "Selecione a atividade")
-    .refine((value) => ["Companhia", "Guarda"].includes(value), "Selecione uma opção válida."),
+    .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.atividade, value), "Selecione uma opção válida."),
 });
 
 export const step4Schema = z.object({
@@ -301,9 +309,9 @@ export const step4Schema = z.object({
     })
     .trim()
     .min(1, "Selecione o tipo de moradia")
-    .refine((value) => ["Propria", "Alugada"].includes(value), "Selecione uma opção válida."),
-  proprietario_permite: z.string().trim().default("Nao aplica")
-    .refine((value) => ["Sim", "Não", "Nao sei", "Nao aplica"].includes(value), "Selecione uma opção válida."),
+    .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.tipo_moradia, value), "Selecione uma opção válida."),
+  proprietario_permite: z.string().trim().default(ADOPTION_OPTION_DEFAULTS.proprietario_permite)
+    .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.proprietario_permite, value), "Selecione uma opção válida."),
   detalhes_moradia: z
     .string({
       error: (issue) =>
@@ -313,7 +321,7 @@ export const step4Schema = z.object({
     })
     .trim()
     .min(1, "Selecione os detalhes")
-    .refine((value) => ["Casa quintal", "Casa quintal compartilhado", "Casa sem quintal", "Muros altos", "Com Telas", "Portao Fechado", "Tudo fechado", "Ap telas total", "Ap telas parcial", "Ap sem telas", "Ap colocarei", "Ap varanda fechada", "Ap varanda aberta"].includes(value), "Selecione uma opção válida."),
+    .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.detalhes_moradia, value), "Selecione uma opção válida."),
   moradores: z
     .string({
       error: (issue) =>
@@ -351,7 +359,7 @@ export const step4Schema = z.object({
     })
     .trim()
     .min(1, "Selecione o acesso")
-    .refine((value) => ["Total", "Parcial", "Restrito", "Outro"].includes(value), "Selecione uma opção válida."),
+    .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.acesso, value), "Selecione uma opção válida."),
 });
 
 export const step5Schema = z.object({
@@ -417,7 +425,7 @@ export const step6Schema = z.object({
     })
     .trim()
     .min(1, "Selecione uma opção")
-    .refine((value) => ["Sim", "Não", "Talvez"].includes(value), "Selecione uma opção válida."),
+    .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.coleira, value), "Selecione uma opção válida."),
   ciencia_adaptacao: z
     .string({
       error: (issue) =>
@@ -425,7 +433,7 @@ export const step6Schema = z.object({
     })
     .trim()
     .min(1, "Selecione uma opção")
-    .refine((value) => ["Sim", "Não", "Talvez"].includes(value), "Selecione uma opção válida."),
+    .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.ciencia_adaptacao, value), "Selecione uma opção válida."),
   tempo_adaptacao: z
     .string({
       error: (issue) =>
@@ -440,9 +448,9 @@ export const step6Schema = z.object({
     })
     .trim()
     .min(1, "Selecione uma opção")
-    .refine((value) => ["Sim", "Não"].includes(value), "Selecione uma opção válida."),
+    .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.adestrador, value), "Selecione uma opção válida."),
   motivo_nao_adestrar: z.string().trim().optional()
-    .refine((value) => value === undefined || value === "" || ["Nao se aplica", "Eu ensinarei", "Muito caro", "Nao acredito", "Outro"].includes(value), "Selecione uma opção válida."),
+    .refine((value) => value === undefined || value === "" || hasAdoptionOption(ADOPTION_OPTIONS.motivo_nao_adestrar, value), "Selecione uma opção válida."),
   carro: z
     .string({
       error: (issue) =>
@@ -450,7 +458,7 @@ export const step6Schema = z.object({
     })
     .trim()
     .min(1, "Selecione uma opção")
-    .refine((value) => ["Sim", "Não"].includes(value), "Selecione uma opção válida."),
+    .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.carro, value), "Selecione uma opção válida."),
   financeiro_vet: z
     .string({
       error: (issue) =>
@@ -458,7 +466,7 @@ export const step6Schema = z.object({
     })
     .trim()
     .min(1, "Selecione uma opção")
-    .refine((value) => ["Sim", "Nao", "Plano", "Publico", "Outro"].includes(value), "Selecione uma opção válida."),
+    .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.financeiro_vet, value), "Selecione uma opção válida."),
   vacinas: z
     .string({
       error: (issue) =>
@@ -466,7 +474,7 @@ export const step6Schema = z.object({
     })
     .trim()
     .min(1, "Selecione uma opção")
-    .refine((value) => ["Sim", "Não", "Talvez"].includes(value), "Selecione uma opção válida."),
+    .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.vacinas, value), "Selecione uma opção válida."),
   gasto_mensal: z
     .string({
       error: (issue) =>
@@ -474,7 +482,7 @@ export const step6Schema = z.object({
     })
     .trim()
     .min(1, "Selecione uma opção")
-    .refine((value) => ["100-150", "150-250", "250-300", "acima 300", "Outro"].includes(value), "Selecione uma opção válida."),
+    .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.gasto_mensal, value), "Selecione uma opção válida."),
 });
 
 export const step7Schema = z.object({
@@ -492,7 +500,7 @@ export const step7Schema = z.object({
     })
     .trim()
     .min(1, "Selecione uma opção")
-    .refine((value) => ["Sim", "Não", "Talvez"].includes(value), "Selecione uma opção válida."),
+    .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.noticias, value), "Selecione uma opção válida."),
   visitas: z
     .string({
       error: (issue) =>
@@ -500,7 +508,7 @@ export const step7Schema = z.object({
     })
     .trim()
     .min(1, "Selecione uma opção")
-    .refine((value) => ["Sim", "Não"].includes(value), "Selecione uma opção válida."),
+    .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.visitas, value), "Selecione uma opção válida."),
   fotos_adocao: z
     .string({
       error: (issue) =>
@@ -508,7 +516,7 @@ export const step7Schema = z.object({
     })
     .trim()
     .min(1, "Selecione uma opção")
-    .refine((value) => ["Sim", "Não"].includes(value), "Selecione uma opção válida."),
+    .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.fotos_adocao, value), "Selecione uma opção válida."),
   contribuicao: z
     .string({
       error: (issue) =>
@@ -516,7 +524,7 @@ export const step7Schema = z.object({
     })
     .trim()
     .min(1, "Selecione uma opção")
-    .refine((value) => ["Sim", "Não"].includes(value), "Selecione uma opção válida."),
+    .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.contribuicao, value), "Selecione uma opção válida."),
   compromisso_vida: z
     .string({
       error: (issue) =>
@@ -524,7 +532,7 @@ export const step7Schema = z.object({
     })
     .trim()
     .min(1, "Selecione uma opção")
-    .refine((value) => ["Sim", "Não", "Talvez"].includes(value), "Selecione uma opção válida."),
+    .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.compromisso_vida, value), "Selecione uma opção válida."),
 });
 
 export const step8Schema = z.object({
@@ -644,35 +652,34 @@ export const step10Schema = z.object({
     })
     .trim()
     .min(1, "Selecione uma opção")
-    .refine((value) => ["Sim", "Não"].includes(value), "Selecione uma opção válida."),
+    .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.termo_nao_repassar, value), "Selecione uma opção válida."),
   obs: z.string().trim().optional(),
 });
 
-export const stepSchemas = [
-  step1Schema,
-  step2Schema,
-  step3Schema,
-  step4Schema,
-  step5Schema,
-  step6Schema,
-  step7Schema,
-  step8Schema,
-  step9Schema,
-  step10Schema,
+export const ADOPTION_STEPS = [
+  { id: "dados-pessoais", label: "Dados Pessoais", schema: step1Schema },
+  { id: "familia", label: "Família e Renda", schema: step2Schema },
+  { id: "adocao", label: "Sobre a Adoção", schema: step3Schema },
+  { id: "moradia", label: "Rotina e Moradia", schema: step4Schema },
+  { id: "historico", label: "Histórico e Veterinário", schema: step5Schema },
+  { id: "responsabilidades", label: "Responsabilidades", schema: step6Schema },
+  { id: "termos", label: "Termos Finais", schema: step7Schema },
+  { id: "hipoteticas", label: "O que acontecerá se...", schema: step8Schema },
+  { id: "situacoes", label: "O que faria se o animal...", schema: step9Schema },
+  { id: "finalizacao", label: "Finalização", schema: step10Schema },
 ] as const;
 
-export const adoptionFormSchema = z.object({
-  ...step1Schema.shape,
-  ...step2Schema.shape,
-  ...step3Schema.shape,
-  ...step4Schema.shape,
-  ...step5Schema.shape,
-  ...step6Schema.shape,
-  ...step7Schema.shape,
-  ...step8Schema.shape,
-  ...step9Schema.shape,
-  ...step10Schema.shape,
-});
+export type AdoptionStepId = (typeof ADOPTION_STEPS)[number]["id"];
+export const stepSchemas = ADOPTION_STEPS.map(({ schema }) => schema);
+
+type UnionToIntersection<T> =
+  (T extends unknown ? (value: T) => void : never) extends (value: infer Intersection) => void
+    ? Intersection
+    : never;
+
+type AdoptionFormShape = UnionToIntersection<(typeof stepSchemas)[number]["shape"]>;
+const adoptionFormShape = Object.assign({}, ...stepSchemas.map(({ shape }) => shape)) as AdoptionFormShape;
+export const adoptionFormSchema = z.object(adoptionFormShape);
 
 export const fullFormSchema = adoptionFormSchema.extend({ captchaToken: z.string().trim() });
 

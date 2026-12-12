@@ -1,10 +1,8 @@
 import { FieldWrapper } from "../FieldWrapper";
-import type { FormData } from "@abrigo/contracts/adoption-form";
+import { ADOPTION_OPTIONS, type FormData } from "@abrigo/contracts/adoption-form";
 import type { FieldError } from "../useWizardForm";
 import styles from "../WizardForm.module.css";
-import * as RadioComponent from "@jaci/ui/RadioGroup";
-import { Label } from "@jaci/ui/Label";
-import { FieldRadioGroup } from "../FieldControls";
+import { FieldRadioGroup, FieldRadioOptions } from "../FieldControls";
 
 interface StepProps {
   formData: Partial<FormData>;
@@ -70,18 +68,7 @@ export function Step2Familia({ formData, errors, updateField }: StepProps) {
           onValueChange={(val) => updateField("acordo", val)}
           className={styles.radioGroup}
         >
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Sim" id="acordo_sim" />
-            <Label htmlFor="acordo_sim">Sim</Label>
-          </div>
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Não" id="acordo_nao" />
-            <Label htmlFor="acordo_nao">Não</Label>
-          </div>
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Talvez" id="acordo_talvez" />
-            <Label htmlFor="acordo_talvez">Talvez</Label>
-          </div>
+          <FieldRadioOptions options={ADOPTION_OPTIONS.acordo} />
         </FieldRadioGroup>
       </FieldWrapper>
 

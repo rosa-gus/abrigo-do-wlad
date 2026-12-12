@@ -1,9 +1,8 @@
 import * as React from "react";
 import { z } from "zod";
-import { adoptionFormSchema, stepSchemas, type FormData } from "@abrigo/contracts/adoption-form";
+import { ADOPTION_STEPS, adoptionFormSchema, type FormData } from "@abrigo/contracts/adoption-form";
 import { useNavigate, useParams } from "react-router";
 
-import * as Lucide from "lucide-react";
 import { ADOPTION_IDEMPOTENCY_STORAGE_KEY } from "./submission";
 import { WIZARD_STORAGE_KEYS } from "./wizardStorage";
 
@@ -24,26 +23,13 @@ function readSavedWizard() {
     const savedStep = Number(sessionStorage.getItem(WIZARD_STORAGE_KEYS.highestStep) ?? 0);
     return {
       formData: data as Partial<FormData>,
-      highestStep: Number.isInteger(savedStep) && savedStep >= 0 && savedStep < stepSchemas.length ? savedStep : 0,
+      highestStep: Number.isInteger(savedStep) && savedStep >= 0 && savedStep < ADOPTION_STEPS.length ? savedStep : 0,
       storageError: null as string | null,
     };
   } catch {
     return { formData: {} as Partial<FormData>, highestStep: 0, storageError: WIZARD_STORAGE_ERROR };
   }
 }
-
-export const STEP_TITLES = [
-  { label: "Dados Pessoais", icon: Lucide.User },
-  { label: "Família e Renda", icon: Lucide.Users },
-  { label: "Sobre a Adoção", icon: Lucide.Dog },
-  { label: "Rotina e Moradia", icon: Lucide.Home },
-  { label: "Histórico e Veterinário", icon: Lucide.Stethoscope },
-  { label: "Responsabilidades", icon: Lucide.ShieldCheck },
-  { label: "Termos Finais", icon: Lucide.FileText },
-  { label: "O que acontecerá se...", icon: Lucide.HelpCircle },
-  { label: "O que faria se o animal...", icon: Lucide.MessageCircleQuestion },
-  { label: "Finalização", icon: Lucide.CheckCircle },
-];
 
 export function useWizardForm() {
   const { step } = useParams<{ step: string }>();
@@ -56,7 +42,7 @@ export function useWizardForm() {
 
   const currentStep = Math.min(
     Math.max(parsedStep - 1, 0),
-    stepSchemas.length - 1,
+    ADOPTION_STEPS.length - 1,
   );
 
   const [savedWizard] = React.useState(readSavedWizard);
@@ -73,7 +59,7 @@ export function useWizardForm() {
     const isValidStep =
       !Number.isNaN(stepNumber) &&
       stepNumber >= 1 &&
-      stepNumber <= stepSchemas.length;
+      stepNumber <= ADOPTION_STEPS.length;
 
     if (!isValidStep || String(stepNumber) !== (step ?? "1")) {
       navigate(`/beta/formulario/step/1`, { replace: true });
@@ -104,7 +90,7 @@ export function useWizardForm() {
     }
   }, [highestCompletedStep]);
 
-  const totalSteps = stepSchemas.length;
+  const totalSteps = ADOPTION_STEPS.length;
   const isFirstStep = currentStep === 0;
   const isLastStep = currentStep === totalSteps - 1;
   const progress = ((currentStep + 1) / totalSteps) * 100;
@@ -119,7 +105,7 @@ export function useWizardForm() {
   }, [currentStep, highestCompletedStep, navigate]);
 
   const validateCurrentStep = React.useCallback((): boolean => {
-    const schema: z.ZodType = stepSchemas[currentStep];
+    const schema: z.ZodType = ADOPTION_STEPS[currentStep].schema;
     const result = schema.safeParse(formData);
 
     if (!result.success) {
@@ -144,8 +130,8 @@ export function useWizardForm() {
       return result.data;
     }
     const firstField = String(result.error.issues[0]?.path[0]);
-    const firstStep = Math.max(0, stepSchemas.findIndex((schema) => firstField in schema.shape));
-    const fields = stepSchemas[firstStep].shape;
+    const firstStep = Math.max(0, ADOPTION_STEPS.findIndex(({ schema }) => firstField in schema.shape));
+    const fields = ADOPTION_STEPS[firstStep].schema.shape;
     const fieldErrors: FieldError = {};
     for (const issue of result.error.issues) {
       const field = String(issue.path[0]);

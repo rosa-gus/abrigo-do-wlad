@@ -1,9 +1,7 @@
 import { FieldWrapper } from "../FieldWrapper";
-import type { FormData } from "@abrigo/contracts/adoption-form";
+import { ADOPTION_OPTIONS, type FormData } from "@abrigo/contracts/adoption-form";
 import type { FieldError } from "../useWizardForm";
 import styles from "../WizardForm.module.css";
-import * as RadioComponent from "@jaci/ui/RadioGroup";
-import { Label } from "@jaci/ui/Label";
 import {
   Card,
   CardBody,
@@ -12,7 +10,7 @@ import {
   CardTitle,
 } from "@jaci/ui/Card";
 import { CircleAlert } from "lucide-react";
-import { FieldRadioGroup } from "../FieldControls";
+import { FieldRadioGroup, FieldRadioOptions } from "../FieldControls";
 
 interface StepProps {
   formData: Partial<FormData>;
@@ -86,20 +84,7 @@ export function Step10Finalizacao({
           onValueChange={(val) => updateField("termo_nao_repassar", val)}
           className={styles.radioGroup}
         >
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem
-              value="Sim"
-              id="termo_repassar_sim"
-            />
-            <Label htmlFor="termo_repassar_sim">Sim</Label>
-          </div>
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem
-              value="Não"
-              id="termo_repassar_nao"
-            />
-            <Label htmlFor="termo_repassar_nao">Não</Label>
-          </div>
+          <FieldRadioOptions options={ADOPTION_OPTIONS.termo_nao_repassar} />
         </FieldRadioGroup>
       </FieldWrapper>
 

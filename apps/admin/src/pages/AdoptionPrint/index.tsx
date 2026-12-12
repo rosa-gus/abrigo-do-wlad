@@ -126,7 +126,7 @@ export default function AdoptionPrint() {
         <div className={styles.sections}>
           {ADOPTION_REVIEW_STEPS.map((step) => (
             <AdoptionDetailsSection
-              key={step.label}
+              key={step.id}
               application={application}
               step={step}
               showTitle

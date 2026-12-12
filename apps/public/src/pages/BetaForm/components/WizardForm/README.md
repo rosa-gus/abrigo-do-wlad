@@ -53,7 +53,7 @@ Componente principal que orquestra todo o fluxo do wizard.
 - Renderiza os **quatro avisos** iniciais, fora da contagem das etapas do
   formulário.
 - Exibe a **barra de progresso** e os **indicadores de step** com tooltips.
-- Controla qual step é exibido via `renderStep()`.
+- Seleciona o componente e a descrição da etapa pelo ID em `STEP_VIEWS`.
 - Envia os dados para a API (`POST /api/adoption/create`).
 - Suporta **pré-preenchimento** do nome do pet via query param `?pet=Nome`.
 - Integra reCAPTCHA para evitar spam.
@@ -88,7 +88,7 @@ Hook customizado que encapsula toda a lógica de estado e navegação do wizard.
 | `validateCurrentStep` | `() => boolean`                                            | Valida os campos do step atual via Zod         |
 | `setErrors`           | `React.Dispatch<...>`                                      | Setter direto dos erros (uso avançado)         |
 
-**Títulos dos Steps (`STEP_TITLES`):**
+**Ordem e títulos das etapas em `ADOPTION_STEPS`**
 
 | #   | Título                     |
 | --- | -------------------------- |
@@ -107,7 +107,7 @@ Hook customizado que encapsula toda a lógica de estado e navegação do wizard.
 
 ### `schema.ts`
 
-Define os schemas de validação [Zod](https://zod.dev/) para cada step, além de tipos TypeScript inferidos.
+Reexporta o contrato compartilhado `@abrigo/contracts/adoption-form`. Os schemas [Zod](https://zod.dev/) são usados pelo wizard e pelo Worker.
 
 **Exports principais:**
 
@@ -123,7 +123,8 @@ Define os schemas de validação [Zod](https://zod.dev/) para cada step, além d
 | `step8Schema`    | Validação do Step 8 (cenários hipotéticos de vida)               |
 | `step9Schema`    | Validação do Step 9 (cenários de comportamento do animal)        |
 | `step10Schema`   | Validação do Step 10 (enxoval, devolução, termo, observações)    |
-| `stepSchemas`    | Array com todos os schemas na ordem dos steps                    |
+| `ADOPTION_STEPS` | IDs, títulos e schemas na ordem usada pelo wizard e pelo painel |
+| `stepSchemas`    | Schemas de cada etapa derivados de `ADOPTION_STEPS`              |
 | `fullFormSchema` | Schema completo mesclando todos os steps                         |
 | `FormData`       | Tipo TypeScript inferido do `fullFormSchema`                     |
 | `Step1Data`, ... | Tipos individuais inferidos de cada step schema                  |
@@ -228,70 +229,12 @@ Animação de transição entre steps:
 
 ---
 
-## Como Adicionar um Novo Step
+## Como alterar um campo ou uma etapa
 
-1. **Crie o schema** em `schema.ts`:
-
-   ```ts
-   export const step3Schema = z.object({
-     motivo: z.string().min(5, "Descreva o motivo"),
-     // ...demais campos
-   });
-   ```
-
-2. **Crie o componente** em `steps/Step3SobreAdocao.tsx`:
-
-   ```tsx
-   import { FieldWrapper } from "../FieldWrapper";
-   import type { FormData } from "../schema";
-   import type { FieldError } from "../useWizardForm";
-   import styles from "../WizardForm.module.css";
-
-   interface StepProps {
-     formData: Partial<FormData>;
-     errors: FieldError;
-     updateField: (field: keyof FormData, value: string | number) => void;
-   }
-
-   export function Step3SobreAdocao({
-     formData,
-     errors,
-     updateField,
-   }: StepProps) {
-     return (
-       <div className={styles.stepContent}>
-         <FieldWrapper
-           name="motivo"
-           label="3.1. Por que deseja adotar?"
-           required
-           errors={errors}
-         >
-           <textarea
-             id="motivo"
-             value={formData.motivo || ""}
-             onChange={(e) => updateField("motivo", e.target.value)}
-             rows={3}
-           />
-         </FieldWrapper>
-         {/* ...demais campos */}
-       </div>
-     );
-   }
-   ```
-
-3. **Exporte** no barrel file `steps/index.ts`:
-
-   ```ts
-   export { Step3SobreAdocao } from "./Step3SobreAdocao";
-   ```
-
-4. **Adicione o case** no `renderStep()` em `index.tsx`:
-   ```tsx
-   case 2:
-     return <Step3SobreAdocao {...stepProps} />;
-   ```
-
-> O schema já está registrado em `stepSchemas` — o hook automaticamente valida o step correto pelo índice.
+- Edite a validação em `packages/contracts/src/adoption-form.ts`. Para rádio e select, defina o valor de envio e o rótulo em `packages/contracts/src/adoption-options.ts`. Reaproveite a lista no schema e no componente da etapa com `FieldRadioOptions` ou `FieldSelectOptions`.
+- Ao adicionar um campo, declare seu armazenamento em `packages/backend/src/adapters/adoption/field-storage.ts`. Use `encrypted` para o bloco criptografado e `document` para um campo na raiz do documento.
+- Ao adicionar uma etapa, registre seu ID, título e schema em `ADOPTION_STEPS`. Use esse ID para cadastrar o componente e a descrição em `STEP_VIEWS` e a seção da ficha em `REVIEW_SECTIONS`, no painel. A ordem é compartilhada e a ficha impressa usa as mesmas seções do painel.
+- A etapa **Sobre a Adoção** também usa os rótulos das alternativas na ficha e na impressão. Valores antigos sem alternativa correspondente aparecem como foram armazenados.
 
 ---
 

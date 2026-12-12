@@ -1,11 +1,9 @@
 import { FieldWrapper } from "../FieldWrapper";
-import type { FormData } from "@abrigo/contracts/adoption-form";
+import { ADOPTION_OPTIONS, type FormData } from "@abrigo/contracts/adoption-form";
 import type { FieldError } from "../useWizardForm";
 import styles from "../WizardForm.module.css";
 import * as SelectComponent from "@jaci/ui/Select";
-import * as RadioComponent from "@jaci/ui/RadioGroup";
-import { Label } from "@jaci/ui/Label";
-import { FieldRadioGroup, FieldSelectTrigger } from "../FieldControls";
+import { FieldRadioGroup, FieldRadioOptions, FieldSelectOptions, FieldSelectTrigger } from "../FieldControls";
 
 interface StepProps {
   formData: Partial<FormData>;
@@ -31,18 +29,7 @@ export function Step6Responsabilidades({
           onValueChange={(val) => updateField("coleira", val)}
           className={styles.radioGroup}
         >
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Sim" id="coleira_sim" />
-            <Label htmlFor="coleira_sim">Sim</Label>
-          </div>
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Não" id="coleira_nao" />
-            <Label htmlFor="coleira_nao">Não</Label>
-          </div>
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Talvez" id="coleira_talvez" />
-            <Label htmlFor="coleira_talvez">Talvez</Label>
-          </div>
+          <FieldRadioOptions options={ADOPTION_OPTIONS.coleira} />
         </FieldRadioGroup>
       </FieldWrapper>
 
@@ -57,21 +44,7 @@ export function Step6Responsabilidades({
           onValueChange={(val) => updateField("ciencia_adaptacao", val)}
           className={styles.radioGroup}
         >
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Sim" id="adaptacao_sim" />
-            <Label htmlFor="adaptacao_sim">Sim</Label>
-          </div>
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Não" id="adaptacao_nao" />
-            <Label htmlFor="adaptacao_nao">Não</Label>
-          </div>
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem
-              value="Talvez"
-              id="adaptacao_talvez"
-            />
-            <Label htmlFor="adaptacao_talvez">Talvez</Label>
-          </div>
+          <FieldRadioOptions options={ADOPTION_OPTIONS.ciencia_adaptacao} />
         </FieldRadioGroup>
       </FieldWrapper>
 
@@ -100,14 +73,7 @@ export function Step6Responsabilidades({
           onValueChange={(val) => updateField("adestrador", val)}
           className={styles.radioGroup}
         >
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Sim" id="adestrador_sim" />
-            <Label htmlFor="adestrador_sim">Sim</Label>
-          </div>
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Não" id="adestrador_nao" />
-            <Label htmlFor="adestrador_nao">Não</Label>
-          </div>
+          <FieldRadioOptions options={ADOPTION_OPTIONS.adestrador} />
         </FieldRadioGroup>
       </FieldWrapper>
 
@@ -124,21 +90,7 @@ export function Step6Responsabilidades({
             <SelectComponent.SelectValue placeholder="Selecione..." />
           </FieldSelectTrigger>
           <SelectComponent.SelectContent>
-            <SelectComponent.SelectItem value="Nao se aplica">
-              Não se aplica (contratarei)
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="Eu ensinarei">
-              Eu mesmo ensinarei
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="Muito caro">
-              É muito caro
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="Nao acredito">
-              Não acredito em adestramento
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="Outro">
-              Outro
-            </SelectComponent.SelectItem>
+            <FieldSelectOptions options={ADOPTION_OPTIONS.motivo_nao_adestrar} />
           </SelectComponent.SelectContent>
         </SelectComponent.Select>
       </FieldWrapper>
@@ -154,14 +106,7 @@ export function Step6Responsabilidades({
           onValueChange={(val) => updateField("carro", val)}
           className={styles.radioGroup}
         >
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Sim" id="carro_sim" />
-            <Label htmlFor="carro_sim">Sim</Label>
-          </div>
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Não" id="carro_nao" />
-            <Label htmlFor="carro_nao">Não</Label>
-          </div>
+          <FieldRadioOptions options={ADOPTION_OPTIONS.carro} />
         </FieldRadioGroup>
       </FieldWrapper>
 
@@ -179,21 +124,7 @@ export function Step6Responsabilidades({
             <SelectComponent.SelectValue placeholder="Selecione..." />
           </FieldSelectTrigger>
           <SelectComponent.SelectContent>
-            <SelectComponent.SelectItem value="Sim">
-              Sim, com certeza
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="Nao">
-              Não, no momento não posso ter gastos extras
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="Plano">
-              Sim, porque contratarei plano de saúde
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="Publico">
-              Sim, levarei em hospital público
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="Outro">
-              Outro
-            </SelectComponent.SelectItem>
+            <FieldSelectOptions options={ADOPTION_OPTIONS.financeiro_vet} />
           </SelectComponent.SelectContent>
         </SelectComponent.Select>
       </FieldWrapper>
@@ -209,18 +140,7 @@ export function Step6Responsabilidades({
           onValueChange={(val) => updateField("vacinas", val)}
           className={styles.radioGroup}
         >
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Sim" id="vacinas_sim" />
-            <Label htmlFor="vacinas_sim">Sim</Label>
-          </div>
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Não" id="vacinas_nao" />
-            <Label htmlFor="vacinas_nao">Não</Label>
-          </div>
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Talvez" id="vacinas_talvez" />
-            <Label htmlFor="vacinas_talvez">Talvez</Label>
-          </div>
+          <FieldRadioOptions options={ADOPTION_OPTIONS.vacinas} />
         </FieldRadioGroup>
       </FieldWrapper>
 
@@ -238,21 +158,7 @@ export function Step6Responsabilidades({
             <SelectComponent.SelectValue placeholder="Selecione..." />
           </FieldSelectTrigger>
           <SelectComponent.SelectContent>
-            <SelectComponent.SelectItem value="100-150">
-              entre 100,00 e 150,00
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="150-250">
-              entre 150,00 e 250,00
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="250-300">
-              entre 250 e 300,00
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="acima 300">
-              acima de 300,00
-            </SelectComponent.SelectItem>
-            <SelectComponent.SelectItem value="Outro">
-              Outro
-            </SelectComponent.SelectItem>
+            <FieldSelectOptions options={ADOPTION_OPTIONS.gasto_mensal} />
           </SelectComponent.SelectContent>
         </SelectComponent.Select>
       </FieldWrapper>

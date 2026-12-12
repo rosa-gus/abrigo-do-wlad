@@ -1,10 +1,8 @@
 import { FieldWrapper } from "../FieldWrapper";
-import type { FormData } from "@abrigo/contracts/adoption-form";
+import { ADOPTION_OPTIONS, type FormData } from "@abrigo/contracts/adoption-form";
 import type { FieldError } from "../useWizardForm";
 import styles from "../WizardForm.module.css";
-import * as RadioComponent from "@jaci/ui/RadioGroup";
-import { Label } from "@jaci/ui/Label";
-import { FieldRadioGroup } from "../FieldControls";
+import { FieldRadioGroup, FieldRadioOptions } from "../FieldControls";
 
 interface StepProps {
   formData: Partial<FormData>;
@@ -40,21 +38,7 @@ export function Step7Termos({ formData, errors, updateField }: StepProps) {
           onValueChange={(val) => updateField("noticias", val)}
           className={styles.radioGroup}
         >
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Sim" id="noticias_sim" />
-            <Label htmlFor="noticias_sim">Sim</Label>
-          </div>
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Não" id="noticias_nao" />
-            <Label htmlFor="noticias_nao">Não</Label>
-          </div>
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem
-              value="Talvez"
-              id="noticias_talvez"
-            />
-            <Label htmlFor="noticias_talvez">Talvez</Label>
-          </div>
+          <FieldRadioOptions options={ADOPTION_OPTIONS.noticias} />
         </FieldRadioGroup>
       </FieldWrapper>
 
@@ -69,14 +53,7 @@ export function Step7Termos({ formData, errors, updateField }: StepProps) {
           onValueChange={(val) => updateField("visitas", val)}
           className={styles.radioGroup}
         >
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Sim" id="visitas_sim" />
-            <Label htmlFor="visitas_sim">Sim</Label>
-          </div>
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Não" id="visitas_nao" />
-            <Label htmlFor="visitas_nao">Não</Label>
-          </div>
+          <FieldRadioOptions options={ADOPTION_OPTIONS.visitas} />
         </FieldRadioGroup>
       </FieldWrapper>
 
@@ -91,14 +68,7 @@ export function Step7Termos({ formData, errors, updateField }: StepProps) {
           onValueChange={(val) => updateField("fotos_adocao", val)}
           className={styles.radioGroup}
         >
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Sim" id="fotos_adocao_sim" />
-            <Label htmlFor="fotos_adocao_sim">Sim</Label>
-          </div>
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Não" id="fotos_adocao_nao" />
-            <Label htmlFor="fotos_adocao_nao">Não</Label>
-          </div>
+          <FieldRadioOptions options={ADOPTION_OPTIONS.fotos_adocao} />
         </FieldRadioGroup>
       </FieldWrapper>
 
@@ -113,14 +83,7 @@ export function Step7Termos({ formData, errors, updateField }: StepProps) {
           onValueChange={(val) => updateField("contribuicao", val)}
           className={styles.radioGroup}
         >
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Sim" id="contribuicao_sim" />
-            <Label htmlFor="contribuicao_sim">Sim</Label>
-          </div>
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Não" id="contribuicao_nao" />
-            <Label htmlFor="contribuicao_nao">Não</Label>
-          </div>
+          <FieldRadioOptions options={ADOPTION_OPTIONS.contribuicao} />
         </FieldRadioGroup>
       </FieldWrapper>
 
@@ -135,21 +98,7 @@ export function Step7Termos({ formData, errors, updateField }: StepProps) {
           onValueChange={(val) => updateField("compromisso_vida", val)}
           className={styles.radioGroup}
         >
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Sim" id="compromisso_sim" />
-            <Label htmlFor="compromisso_sim">Sim</Label>
-          </div>
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem value="Não" id="compromisso_nao" />
-            <Label htmlFor="compromisso_nao">Não</Label>
-          </div>
-          <div className={styles.radioOption}>
-            <RadioComponent.RadioGroupItem
-              value="Talvez"
-              id="compromisso_talvez"
-            />
-            <Label htmlFor="compromisso_talvez">Talvez</Label>
-          </div>
+          <FieldRadioOptions options={ADOPTION_OPTIONS.compromisso_vida} />
         </FieldRadioGroup>
       </FieldWrapper>
     </div>

@@ -99,9 +99,9 @@ function ReviewSectionNavigation({
           <SelectContent>
             <SelectGroup>
               <SelectLabel>Seções da ficha</SelectLabel>
-              {ADOPTION_REVIEW_STEPS.map(({ label }, index) => (
+              {ADOPTION_REVIEW_STEPS.map(({ id, label }, index) => (
                 <SelectItem
-                  key={label}
+                  key={id}
                   value={String(index)}
                   className={styles.mobileSectionOption}
                 >
@@ -119,11 +119,11 @@ function ReviewSectionNavigation({
       >
         <p className={styles.sectionNavigationLabel}>Seções da ficha</p>
         <ol className={styles.sectionNavigationList}>
-          {ADOPTION_REVIEW_STEPS.map(({ label, icon: Icon }, index) => {
+          {ADOPTION_REVIEW_STEPS.map(({ id, label, icon: Icon }, index) => {
             const isActive = activeStep === index;
 
             return (
-              <li key={label}>
+              <li key={id}>
                 <button
                   ref={isActive ? activeItemRef : undefined}
                   type="button"
@@ -255,7 +255,6 @@ export default function AdoptionsDashboard() {
 
   useEffect(() => {
     let active = true;
-    setSettingsError(null);
     void getSystemSettings().then((settings) => {
       if (active) { setAllowsNewRequests(settings.acceptingApplications); setSettingsRevision(settings.revision); }
     }).catch((error: unknown) => {
@@ -504,7 +503,14 @@ export default function AdoptionsDashboard() {
             <div className={styles.requestSettingError} role="alert">
               <p>{settingsError}</p>
               {allowsNewRequests === null && (
-                <Button size="sm" variant="text" onClick={() => setSettingsReloadToken((token) => token + 1)}>
+                <Button
+                  size="sm"
+                  variant="text"
+                  onClick={() => {
+                    setSettingsError(null);
+                    setSettingsReloadToken((token) => token + 1);
+                  }}
+                >
                   Tentar novamente
                 </Button>
               )}
