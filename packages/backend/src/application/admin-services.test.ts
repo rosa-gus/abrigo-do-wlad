@@ -56,13 +56,24 @@ test("an expired application is unavailable without invoking the decryption port
   expect(decrypt).not.toHaveBeenCalled();
 });
 
-test("adoption detail keeps only contracted plaintext and excludes operational metadata", async () => {
+test.each([undefined, 1])("adoption detail preserves historical answers for version %s and excludes operational metadata", async (formVersion) => {
+  const versionMetadata = formVersion === undefined ? {} : { formVersion };
   const repository: AdoptionRepository = {
     list: vi.fn().mockResolvedValue({ items: [], nextCursor: null }),
     get: vi.fn().mockResolvedValue({ id: "app1", name: "adoption_application/app1", updateTime: revision,
-      data: { sensitive: "ciphertext", keyVersion: "v1", requestFingerprint: "hidden", notificationAttemptId: "hidden", expiresAt: "2026-11-18T12:00:00Z", status: "pending" } }),
+      data: { ...versionMetadata, sensitive: "ciphertext", keyVersion: "v1", requestFingerprint: "hidden", notificationAttemptId: "hidden", expiresAt: "2026-11-18T12:00:00Z", status: "pending" } }),
     update: vi.fn().mockResolvedValue({ updateTime: revision }),
   };
-  const service = createAdoptionService(repository, { decrypt: async () => [{ nome_adotante: "Synthetic", extraSecret: "hidden" }] }, () => now);
-  expect(await service.detail("app1")).toEqual({ id: "app1", revision, nome_adotante: "Synthetic", expiresAt: "2026-11-18T12:00:00Z", status: "pending" });
+  const service = createAdoptionService(repository, {
+    decrypt: async () => [{ nome_adotante: "Synthetic", empresa: "Resposta histórica", extraSecret: "hidden" }],
+  }, () => now);
+  expect(await service.detail("app1")).toEqual({
+    ...versionMetadata,
+    id: "app1",
+    revision,
+    nome_adotante: "Synthetic",
+    empresa: "Resposta histórica",
+    expiresAt: "2026-11-18T12:00:00Z",
+    status: "pending",
+  });
 });

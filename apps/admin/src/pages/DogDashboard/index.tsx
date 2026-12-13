@@ -5,6 +5,7 @@ import { Button } from "@jaci/ui/Button";
 import { EmptyState } from "@jaci/ui/EmptyState";
 import { getDogsPage, archiveDog, deleteDraftDog, dogRouteId } from "../../services/dogs";
 import { ListingFilters } from "../../components/ListingFilters";
+import { LoadedRecordsCallout } from "../../components/LoadedRecordsCallout";
 import { ConfirmModal } from "../../components/ConfirmModal";
 import { DogCard } from "../../components/DogCard";
 import { AdoptionModal } from "../../components/AdoptionModal";
@@ -235,12 +236,12 @@ export default function DogDashboard() {
         </>
       )}
 
-      {!loading && nextCursor && <div>
-        <p>A busca e os filtros consideram os registros carregados.</p>
-        <Button type="button" variant="outline" disabled={loadingMore} onClick={() => void loadMore()}>
-          {loadingMore ? "Carregando..." : "Carregar mais registros"}
-        </Button>
-      </div>}
+      <LoadedRecordsCallout
+        hasMore={Boolean(nextCursor)}
+        loading={loading}
+        loadingMore={loadingMore}
+        onLoadMore={() => void loadMore()}
+      />
 
       <ConfirmModal isOpen={draftToDelete !== null} onClose={() => setDraftToDelete(null)}
         onConfirm={() => void discardDraft()} title="Excluir rascunho?"

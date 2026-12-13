@@ -53,7 +53,7 @@ Componente principal que orquestra todo o fluxo do wizard.
 - Renderiza os **quatro avisos** iniciais, fora da contagem das etapas do
   formulário.
 - Exibe a **barra de progresso** e os **indicadores de step** com tooltips.
-- Controla qual step é exibido via `renderStep()`.
+- Seleciona o componente e a descrição da etapa pelo ID em `STEP_VIEWS`.
 - Envia os dados para a API (`POST /api/adoption/create`).
 - Suporta **pré-preenchimento** do nome do pet via query param `?pet=Nome`.
 - Integra reCAPTCHA para evitar spam.
@@ -79,16 +79,16 @@ Hook customizado que encapsula toda a lógica de estado e navegação do wizard.
 | `isFirstStep`         | `boolean`                                                  | Se está no primeiro step                       |
 | `isLastStep`          | `boolean`                                                  | Se está no último step                         |
 | `progress`            | `number`                                                   | Percentual de progresso (0-100)                |
-| `formData`            | `Partial<FormData>`                                        | Dados preenchidos até o momento                |
+| `formData`            | `DraftAnswers`                                             | Respostas parciais antes da validação           |
 | `errors`              | `FieldError`                                               | Erros de validação por campo                   |
-| `updateField`         | `(field: keyof FormData, value: string \| number) => void` | Atualiza um campo e limpa seu erro             |
+| `updateField`         | `(field: AnswerField, value: string \| number) => void`    | Atualiza um campo e limpa seu erro             |
 | `nextStep`            | `() => void`                                               | Avança para o próximo step (valida antes)      |
 | `prevStep`            | `() => void`                                               | Volta para o step anterior                     |
 | `goToStep`            | `(step: number) => void`                                   | Navega para um step específico (só anteriores) |
 | `validateCurrentStep` | `() => boolean`                                            | Valida os campos do step atual via Zod         |
 | `setErrors`           | `React.Dispatch<...>`                                      | Setter direto dos erros (uso avançado)         |
 
-**Títulos dos Steps (`STEP_TITLES`):**
+**Ordem e títulos das etapas em `ADOPTION_STEPS`**
 
 | #   | Título                     |
 | --- | -------------------------- |
@@ -107,7 +107,7 @@ Hook customizado que encapsula toda a lógica de estado e navegação do wizard.
 
 ### `schema.ts`
 
-Define os schemas de validação [Zod](https://zod.dev/) para cada step, além de tipos TypeScript inferidos.
+Reexporta o contrato compartilhado `@abrigo/contracts/adoption-form`. Os schemas [Zod](https://zod.dev/) são usados pelo wizard e pelo Worker.
 
 **Exports principais:**
 
@@ -123,7 +123,8 @@ Define os schemas de validação [Zod](https://zod.dev/) para cada step, além d
 | `step8Schema`    | Validação do Step 8 (cenários hipotéticos de vida)               |
 | `step9Schema`    | Validação do Step 9 (cenários de comportamento do animal)        |
 | `step10Schema`   | Validação do Step 10 (enxoval, devolução, termo, observações)    |
-| `stepSchemas`    | Array com todos os schemas na ordem dos steps                    |
+| `ADOPTION_STEPS` | IDs, títulos e schemas na ordem usada pelo wizard e pelo painel |
+| `stepSchemas`    | Schemas de cada etapa derivados de `ADOPTION_STEPS`              |
 | `fullFormSchema` | Schema completo mesclando todos os steps                         |
 | `FormData`       | Tipo TypeScript inferido do `fullFormSchema`                     |
 | `Step1Data`, ... | Tipos individuais inferidos de cada step schema                  |
@@ -165,15 +166,21 @@ Componente wrapper reutilizável que padroniza a renderização de campos do for
 
 ## Steps (Componentes de Etapa)
 
-Cada step é um componente funcional que recebe as mesmas props:
+Cada etapa recebe `WizardStepProps`. Use `QuestionFields` para renderizar perguntas comuns em ordem. Os tipos disponíveis são `text`, `email`, `number`, `textarea`, `radio` e `select`.
 
-```ts
-interface StepProps {
-  formData: Partial<FormData>;
-  errors: FieldError;
-  updateField: (field: keyof FormData, value: string | number) => void;
-}
+```tsx
+<QuestionFields
+  {...props}
+  questions={[
+    { name: "idade", type: "number", label: "Idade", required: true, min: 18 },
+    { name: "estado_civil", type: "select", label: "Estado Civil", required: true },
+  ]}
+/>
 ```
+
+O rascunho armazena a entrada dos controles. O Zod valida e normaliza as respostas antes do envio. Layouts em colunas, avisos e controles com comportamento próprio, como a máscara de telefone, ficam no componente da etapa.
+
+A numeração usa a ordem dos campos do schema de cada etapa e os vínculos de subquestões no contrato compartilhado. O formulário, o painel e a impressão usam esse cálculo antes de filtrar perguntas condicionais. Escreva os rótulos sem números.
 
 ### Steps implementados
 
@@ -228,70 +235,20 @@ Animação de transição entre steps:
 
 ---
 
-## Como Adicionar um Novo Step
+## Como alterar um campo ou uma etapa
 
-1. **Crie o schema** em `schema.ts`:
+- Declare a pergunta em `QuestionFields` e a validação no schema da versão correspondente. Os arquivos da versão inicial são `packages/contracts/src/adoption-form-v1.ts` e `packages/contracts/src/adoption-options-v1.ts`. Para rádio e select, o schema e o controle usam as opções da mesma chave.
+- Ao adicionar um campo, declare seu armazenamento em `packages/backend/src/adapters/adoption/field-storage.ts`. Use `encrypted` para o bloco criptografado e `document` para um campo na raiz do documento.
+- Ao adicionar uma etapa, registre seu ID, título e schema na versão do questionário. Use esse ID para cadastrar o componente e a descrição em `STEP_VIEWS` e a seção da ficha em `reviewSteps.ts`, no painel. A ficha impressa usa as mesmas seções do painel.
+- A etapa **Sobre a Adoção** também usa os rótulos das alternativas na ficha e na impressão. Valores antigos sem alternativa correspondente aparecem como foram armazenados.
 
-   ```ts
-   export const step3Schema = z.object({
-     motivo: z.string().min(5, "Descreva o motivo"),
-     // ...demais campos
-   });
-   ```
+### Evolução do contrato
 
-2. **Crie o componente** em `steps/Step3SobreAdocao.tsx`:
-
-   ```tsx
-   import { FieldWrapper } from "../FieldWrapper";
-   import type { FormData } from "../schema";
-   import type { FieldError } from "../useWizardForm";
-   import styles from "../WizardForm.module.css";
-
-   interface StepProps {
-     formData: Partial<FormData>;
-     errors: FieldError;
-     updateField: (field: keyof FormData, value: string | number) => void;
-   }
-
-   export function Step3SobreAdocao({
-     formData,
-     errors,
-     updateField,
-   }: StepProps) {
-     return (
-       <div className={styles.stepContent}>
-         <FieldWrapper
-           name="motivo"
-           label="3.1. Por que deseja adotar?"
-           required
-           errors={errors}
-         >
-           <textarea
-             id="motivo"
-             value={formData.motivo || ""}
-             onChange={(e) => updateField("motivo", e.target.value)}
-             rows={3}
-           />
-         </FieldWrapper>
-         {/* ...demais campos */}
-       </div>
-     );
-   }
-   ```
-
-3. **Exporte** no barrel file `steps/index.ts`:
-
-   ```ts
-   export { Step3SobreAdocao } from "./Step3SobreAdocao";
-   ```
-
-4. **Adicione o case** no `renderStep()` em `index.tsx`:
-   ```tsx
-   case 2:
-     return <Step3SobreAdocao {...stepProps} />;
-   ```
-
-> O schema já está registrado em `stepSchemas` — o hook automaticamente valida o step correto pelo índice.
+A versão 1 é o questionário de homologação. O wizard reaproveita as respostas
+salvas e revalida as etapas ao retomar um rascunho. A chave de idempotência
+identifica a tentativa até a confirmação. Consulte o
+[guia de evolução do formulário](../../../../../../../docs/adoption-form-versioning.md)
+para mudanças após a entrada em produção.
 
 ---
 

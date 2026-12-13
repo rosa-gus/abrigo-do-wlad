@@ -2,8 +2,8 @@ import * as React from "react";
 import { useSearchParams } from "react-router";
 
 import * as Step from "./steps";
-import { STEP_TITLES, useWizardForm, WIZARD_STORAGE_ERROR } from "./useWizardForm";
-import type { FormData } from "@abrigo/contracts/adoption-form";
+import { useWizardForm, WIZARD_STORAGE_ERROR, type WizardStepProps } from "./useWizardForm";
+import { ADOPTION_STEPS, CURRENT_ADOPTION_FORM_VERSION, resolveAdoptionFormVersion, type AdoptionStepId } from "@abrigo/contracts/adoption-form";
 
 import { Button, ButtonLink } from "@jaci/ui/Button";
 import * as CardComponent from "@jaci/ui/Card";
@@ -14,9 +14,11 @@ import { ExternalLink } from "@/components/common/ExternalLink";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { SAMPLE_ADOPTION_FORM_DATA } from "@/mocks/adoption";
 import {
+  AdoptionValidationError,
   clearIdempotencyKey,
   sendAdoptionApplication,
-  getOrCreateIdempotencyKey,
+  getOrCreateAdoptionAttempt,
+  readAdoptionAttempt,
   type AdoptionSubmissionResult,
 } from "./submission";
 import {
@@ -113,18 +115,51 @@ const INTRO_WARNINGS = [
   },
 ] as const;
 
-const STEP_DESCRIPTIONS = [
-  "Vamos começar com seus dados e formas de contato.",
-  "Conte um pouco sobre as pessoas que vão conviver com o animal.",
-  "Queremos conhecer suas expectativas para a adoção.",
-  "Conte como será a rotina e o espaço do animal no seu lar.",
-  "Compartilhe suas experiências e os cuidados com outros animais.",
-  "Vamos conversar sobre os cuidados ao longo da vida do animal.",
-  "Leia os compromissos que fazem parte da adoção responsável.",
-  "Conte como você lidaria com estas mudanças na sua vida.",
-  "Cada animal tem seu jeito. Conte como você lidaria com estas situações.",
-  "Estamos chegando ao fim. Confira as informações desta última etapa.",
-];
+const STEP_VIEWS = {
+  "dados-pessoais": {
+    Component: Step.Step1DadosPessoais,
+    description: "Vamos começar com seus dados e formas de contato.",
+  },
+  "familia": {
+    Component: Step.Step2Familia,
+    description: "Conte um pouco sobre as pessoas que vão conviver com o animal.",
+  },
+  "adocao": {
+    Component: Step.Step3Adocao,
+    description: "Queremos conhecer suas expectativas para a adoção.",
+  },
+  "moradia": {
+    Component: Step.Step4Moradia,
+    description: "Conte como será a rotina e o espaço do animal no seu lar.",
+  },
+  "historico": {
+    Component: Step.Step5Historico,
+    description: "Compartilhe suas experiências e os cuidados com outros animais.",
+  },
+  "responsabilidades": {
+    Component: Step.Step6Responsabilidades,
+    description: "Vamos conversar sobre os cuidados ao longo da vida do animal.",
+  },
+  "termos": {
+    Component: Step.Step7Termos,
+    description: "Leia os compromissos que fazem parte da adoção responsável.",
+  },
+  "hipoteticas": {
+    Component: Step.Step8Hipoteticas,
+    description: "Conte como você lidaria com estas mudanças na sua vida.",
+  },
+  "situacoes": {
+    Component: Step.Step9Situacoes,
+    description: "Cada animal tem seu jeito. Conte como você lidaria com estas situações.",
+  },
+  "finalizacao": {
+    Component: Step.Step10Finalizacao,
+    description: "Estamos chegando ao fim. Confira as informações desta última etapa.",
+  },
+} satisfies Record<AdoptionStepId, {
+  Component: React.ComponentType<WizardStepProps>;
+  description: string;
+}>;
 
 interface WizardFormProps {
   onSubmitSuccess?: (result: AdoptionSubmissionResult) => void;
@@ -149,7 +184,7 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
   const [searchParams] = useSearchParams();
   const petName = searchParams.get("pet") || "";
   const isDesktop = useIsDesktop();
-  const submissionKeyRef = React.useRef<string | null>(null);
+  const [submissionAttempt, setSubmissionAttempt] = React.useState(() => readAdoptionAttempt());
   const submissionLockedRef = React.useRef(false);
   const submissionSucceededRef = React.useRef(false);
   const [warningStep, setWarningStep] = React.useState(0);
@@ -167,21 +202,6 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
 
   const restartConfirmedRef = React.useRef(false);
   const [showRestartDialog, setShowRestartDialog] = React.useState(false);
-  const [showResumeNotice, setShowResumeNotice] = React.useState<boolean>(
-    () => {
-      try {
-        const savedData = sessionStorage.getItem(WIZARD_STORAGE_KEYS.formData);
-        if (!savedData) return false;
-        const savedForm: Partial<FormData> = JSON.parse(savedData);
-        return Object.values(savedForm).some(
-          (value) => String(value ?? "").trim() !== "",
-        );
-      } catch {
-        return false;
-      }
-    },
-  );
-
   const {
     currentStep,
     totalSteps,
@@ -190,6 +210,7 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
     isSubmitted,
     progress,
     formData,
+    restoredDraft,
     storageError,
     errors,
     validationAttempt,
@@ -198,15 +219,18 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
     prevStep,
     goToStep,
     validateAllSteps,
+    showSubmissionErrors,
     highestCompletedStep,
     resetForm,
     completeForm,
     fillFormWithSampleData,
   } = useWizardForm();
-
+  const [showResumeNotice, setShowResumeNotice] = React.useState(restoredDraft);
   const hasAnswers = Object.values(formData).some(
     (value) => String(value ?? "").trim() !== "",
   );
+  const canRestart = hasAnswers || submissionAttempt !== null;
+  const termDeclined = formData.termo_nao_repassar === "Não";
 
   React.useEffect(() => {
     const container = containerRef.current;
@@ -244,7 +268,7 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
   const handleRestart = () => {
     restartConfirmedRef.current = true;
     resetForm();
-    submissionKeyRef.current = null;
+    setSubmissionAttempt(null);
     submissionLockedRef.current = false;
     submissionSucceededRef.current = false;
     setSubmitError(null);
@@ -264,23 +288,21 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
     }
   }, [showWarning, onStorageError, isSubmitted]);
 
-  // pré-preencher nome do pet
-  const handleUpdateField = React.useCallback(
-    (field: keyof FormData, value: string | number) => {
-      updateField(field, value);
-    },
-    [updateField],
-  );
-
   React.useEffect(() => {
-    if (!isSubmitted && petName && !formData.animal_especifico) {
+    if (!isSubmitted && !submissionAttempt && petName && !formData.animal_especifico) {
       updateField("animal_especifico", petName);
     }
-  }, [petName, formData.animal_especifico, updateField, isSubmitted]);
+  }, [petName, formData.animal_especifico, updateField, isSubmitted, submissionAttempt]);
 
-  const onSubmit = async (e: React.SubmitEvent) => {
-    e.preventDefault();
+  const submitApplication = async () => {
     if (submissionLockedRef.current) return;
+    const formVersion = resolveAdoptionFormVersion(
+      submissionAttempt?.formVersion ?? CURRENT_ADOPTION_FORM_VERSION,
+    );
+    if (formVersion === undefined) {
+      setSubmitError("Esta versão do formulário não está disponível. Suas respostas continuam nesta aba.");
+      return;
+    }
     const validatedData = validateAllSteps();
     if (!validatedData) return;
     submissionLockedRef.current = true;
@@ -291,14 +313,13 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
       const siteKey = import.meta.env.VITE_RECAPTCHA_PUBLIC_KEY;
 
       const token = await executeAdoptionRecaptcha(siteKey);
-      const idempotencyKey =
-        submissionKeyRef.current ?? getOrCreateIdempotencyKey();
-      submissionKeyRef.current = idempotencyKey;
+      const attempt = submissionAttempt ?? getOrCreateAdoptionAttempt();
+      setSubmissionAttempt(attempt);
 
-      const submissionResult = await sendAdoptionApplication({ ...validatedData, captchaToken: token }, idempotencyKey);
+      const submissionResult = await sendAdoptionApplication({ ...validatedData, captchaToken: token }, attempt);
       submissionSucceededRef.current = true;
       const cleared = completeForm();
-      submissionKeyRef.current = null;
+      setSubmissionAttempt(null);
       setShowResumeNotice(false);
 
       if (onSubmitSuccess) {
@@ -310,6 +331,10 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
         });
       }
     } catch (error) {
+      if (error instanceof AdoptionValidationError && showSubmissionErrors(error.fieldErrors)) {
+        setSubmitError(error.formError ?? null);
+        return;
+      }
       const message =
         error instanceof Error
           ? error.message
@@ -326,36 +351,11 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
   const stepProps = {
     formData,
     errors,
-    updateField: handleUpdateField,
+    updateField,
   };
 
-  const renderStep = () => {
-    switch (currentStep) {
-      case 0:
-        return <Step.Step1DadosPessoais {...stepProps} />;
-      case 1:
-        return <Step.Step2Familia {...stepProps} />;
-      case 2:
-        return <Step.Step3Adocao {...stepProps} />;
-      case 3:
-        return <Step.Step4Moradia {...stepProps} />;
-      case 4:
-        return <Step.Step5Historico {...stepProps} />;
-      case 5:
-        return <Step.Step6Responsabilidades {...stepProps} />;
-      case 6:
-        return <Step.Step7Termos {...stepProps} />;
-      case 7:
-        return <Step.Step8Hipoteticas {...stepProps} />;
-      case 8:
-        return <Step.Step9Situacoes {...stepProps} />;
-      case 9:
-        return <Step.Step10Finalizacao {...stepProps} />;
-
-      default:
-        return null;
-    }
-  };
+  const { id: stepId, label: stepLabel } = ADOPTION_STEPS[currentStep];
+  const { Component: StepComponent, description: stepDescription } = STEP_VIEWS[stepId];
 
   if (showWarning) {
     const warning = INTRO_WARNINGS[warningStep];
@@ -498,7 +498,7 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
               aria-describedby="sample-data-description"
               onClick={() => {
                 clearIdempotencyKey();
-                submissionKeyRef.current = null;
+                setSubmissionAttempt(null);
                 setSubmitError(null);
                 fillFormWithSampleData(SAMPLE_ADOPTION_FORM_DATA);
               }}
@@ -514,11 +514,11 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
             id="wizard-step-heading"
             className={styles.stepHeading}
             tabIndex={-1}
-            aria-label={`Etapa ${currentStep + 1} de ${totalSteps}: ${STEP_TITLES[currentStep].label}`}
+            aria-label={`Etapa ${currentStep + 1} de ${totalSteps}: ${stepLabel}`}
           >
-            {STEP_TITLES[currentStep].label}
+            {stepLabel}
           </h2>
-          <p className={styles.stepDescription}>{STEP_DESCRIPTIONS[currentStep]}</p>
+          <p className={styles.stepDescription}>{stepDescription}</p>
           <div
             className={styles.progressTrack}
             role="progressbar"
@@ -530,7 +530,7 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
           >
             <div className={styles.progressFill} style={{ width: `${progress}%` }} />
           </div>
-          {(highestCompletedStep > 0 || hasAnswers) && (
+          {(highestCompletedStep > 0 || canRestart) && (
             <div className={styles.formActions}>
               {highestCompletedStep > 0 && (
                 <details key={currentStep} className={styles.stepReview}>
@@ -539,9 +539,9 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
                     Navegar pelas etapas
                   </summary>
                   <nav aria-label="Etapas do formulário de adoção">
-                    {STEP_TITLES.map(({ label }, index) => (
+                    {ADOPTION_STEPS.map(({ id, label }, index) => (
                       <Button
-                        key={label}
+                        key={id}
                         type="button"
                         size="sm"
                         variant={index === currentStep ? "secondary" : "ghost"}
@@ -560,7 +560,7 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
                   </nav>
                 </details>
               )}
-              {hasAnswers && (
+              {canRestart && (
                 <DialogComponent.DialogTrigger asChild>
                   <Button
                     type="button"
@@ -584,14 +584,17 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
         </header>
         <section key={currentStep} aria-labelledby="wizard-step-heading">
           {/* Form Content */}
-          <form onSubmit={onSubmit}>
-            {renderStep()}
+          <form onSubmit={(event) => {
+            event.preventDefault();
+            if (!termDeclined) void submitApplication();
+          }}>
+            <StepComponent {...stepProps} />
 
             {/* Error summary */}
             {Object.keys(errors).length > 0 && (
               <div className={styles.errorSummary}>
                 <Lucide.AlertTriangle size={18} />
-                <span>Preencha todos os campos obrigatórios antes de avançar.</span>
+                <span>Revise os campos indicados antes de avançar.</span>
               </div>
             )}
 
@@ -604,6 +607,12 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
                 <Lucide.CircleAlert size={18} />
                 <span>{submitError}</span>
               </div>
+            )}
+
+            {isLastStep && termDeclined && (
+              <p id="adoption-term-declined" className={styles.submitError} role="status">
+                Para enviar a candidatura, é preciso concordar com o termo acima.
+              </p>
             )}
 
             {/* Navigation */}
@@ -635,7 +644,8 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
                 <Button
                   type="submit"
                   size={isDesktop ? "lg" : "md"}
-                  disabled={isSubmitting || isSubmitted}
+                  disabled={isSubmitting || isSubmitted || termDeclined}
+                  aria-describedby={termDeclined ? "adoption-term-declined" : undefined}
                   rightIcon={<Lucide.Send size={22} />}
                 >
                   {isSubmitting ? "Enviando..." : "Enviar Respostas"}

@@ -280,13 +280,14 @@ describe("Worker app runtime", () => {
     );
   });
 
-  it("does not expose the debug email route in production", async () => {
+  it.each(["production", "local"])("returns 404 for the retired email test route in %s", async (APP_ENV) => {
     const response = await worker.fetch(
       new Request("https://abrigo.test/api/tests/email"),
-      createEnv(),
+      { ...createEnv(), APP_ENV },
     );
 
     expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({ message: "Route not found." });
   });
 
   it("rejects unsupported adoption methods before external boundaries", async () => {

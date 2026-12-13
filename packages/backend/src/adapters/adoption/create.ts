@@ -8,9 +8,10 @@ import {
 import { encryptData } from "../encryption";
 import { encryptionCounterIncrement } from "../encryption-counters";
 import { sendEmail, generateAdoptionApplicationEmail } from "../email";
-import { fullFormSchema } from "@abrigo/contracts/adoption-form";
+import { fullFormSchema, resolveAdoptionFormVersion } from "@abrigo/contracts/adoption-form";
 import { z } from "zod";
 import { isAcceptingApplications } from "./availability";
+import { ADOPTION_FIELD_STORAGE } from "./field-storage";
 import { sanitizeFormFields, verifyRecaptcha } from "../security";
 import {
   ADOPTION_EXPIRATION_DAYS,
@@ -30,8 +31,6 @@ import {
   ADOPTION_RECAPTCHA_ACTION,
   isAdoptionRecaptchaBypassed,
 } from "@abrigo/contracts/adoption-recaptcha";
-
-type AdoptionApplicationData = z.infer<typeof fullFormSchema>;
 
 const IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
 const UUID_V4_PATTERN =
@@ -66,7 +65,7 @@ export function isValidIdempotencyKey(value: string): boolean {
 
 export async function fingerprintApplication(data: Record<string, unknown>): Promise<string> {
   const canonical = JSON.stringify(Object.fromEntries(Object.keys(data).sort()
-    .filter((key) => key !== "captchaToken" && data[key] !== undefined)
+    .filter((key) => key !== "captchaToken" && key !== "formVersion" && data[key] !== undefined)
     .map((key) => [key, data[key]])));
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -99,18 +98,6 @@ async function sendAdoptionApplicationEmail(
     return false;
   }
 }
-
-const SENSITIVE_FIELDS = [
-  "nome_adotante",
-  "telefone",
-  "email",
-  "endereco",
-  "redes_sociais",
-  "renda_mensal",
-  "empresa",
-  "profissao",
-  "idade",
-];
 
 const defaultDependencies: AdoptionApplicationDependencies = {
   isAcceptingApplications,
@@ -155,6 +142,17 @@ export function createAdoptionApplicationHandler(
         });
       }
 
+      const requestedVersion = rawData && typeof rawData === "object" && "formVersion" in rawData
+        ? rawData.formVersion
+        : undefined;
+      const formVersion = resolveAdoptionFormVersion(requestedVersion);
+      if (formVersion === undefined) {
+        return jsonResponse(HTTP_STATUS.BAD_REQUEST, {
+          code: "UNSUPPORTED_FORM_VERSION",
+          message: "Esta versão do formulário não está disponível. Suas respostas continuam nesta aba.",
+        });
+      }
+
       const validationResult = fullFormSchema.safeParse(rawData);
 
       if (!validationResult.success) {
@@ -164,7 +162,6 @@ export function createAdoptionApplicationHandler(
         });
       }
 
-      const data: AdoptionApplicationData = validationResult.data;
       // Read current settings on every submission, including from already-open tabs.
       let acceptingApplications: boolean;
       try {
@@ -180,6 +177,7 @@ export function createAdoptionApplicationHandler(
         });
       }
 
+      const { captchaToken, ...rawApplicationData } = validationResult.data;
       if (!isAdoptionRecaptchaBypassed()) {
         const recaptchaSecret = getEnvValue(env, "RECAPTCHA_SECRET_KEY");
         if (!recaptchaSecret) {
@@ -189,7 +187,7 @@ export function createAdoptionApplicationHandler(
         }
 
         const captchaValid = await dependencies.verifyRecaptcha(
-          data.captchaToken,
+          captchaToken,
           env,
           {
             expectedAction: ADOPTION_RECAPTCHA_ACTION,
@@ -203,19 +201,19 @@ export function createAdoptionApplicationHandler(
         }
       }
 
-      const rawApplicationData = Object.fromEntries(
-        Object.entries(data).filter(([key]) => key !== "captchaToken"),
-      );
       const requestFingerprint = await fingerprintApplication(rawApplicationData);
       const applicationData = sanitizeFormFields(rawApplicationData);
       const sensitiveData: Record<string, unknown> = {};
-      const publicData: Record<string, unknown> = {};
+      const documentFields: Record<string, unknown> = {};
 
-      for (const [key, value] of Object.entries(applicationData)) {
-        if (SENSITIVE_FIELDS.includes(key)) {
-          sensitiveData[key] = value;
+      for (const key of Object.keys(applicationData) as (keyof typeof applicationData)[]) {
+        const storage = ADOPTION_FIELD_STORAGE[key];
+        if (storage === "encrypted") {
+          sensitiveData[key] = applicationData[key];
+        } else if (storage === "document") {
+          documentFields[key] = applicationData[key];
         } else {
-          publicData[key] = value;
+          throw new Error("Missing adoption field storage classification.");
         }
       }
 
@@ -227,7 +225,8 @@ export function createAdoptionApplicationHandler(
 
       const notificationAttemptId = crypto.randomUUID();
       const documentData = {
-        ...publicData,
+        ...documentFields,
+        formVersion,
         requestFingerprint,
         notificationStatus: "pending",
         notificationEmailSent: false,
@@ -267,7 +266,10 @@ export function createAdoptionApplicationHandler(
       try {
         const document = await firestore.getDocument(`adoption_application/${applicationId}`);
         if (!document) throw new Error("Saved application could not be read.");
-        if (duplicate && document.data.requestFingerprint !== requestFingerprint) {
+        if (duplicate && (
+          document.data.requestFingerprint !== requestFingerprint ||
+          resolveAdoptionFormVersion(document.data.formVersion) !== formVersion
+        )) {
           return jsonResponse(409, {
             code: "IDEMPOTENCY_CONTENT_MISMATCH",
             message: `A candidatura ${applicationId} já foi recebida, mas não foi possível confirmar estas respostas como as mesmas do envio original. As alterações não foram gravadas. Guarde o ID e entre em contato com o abrigo para corrigi-las.`,

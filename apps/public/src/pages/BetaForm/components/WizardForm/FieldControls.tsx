@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import type { AdoptionOption } from "@abrigo/contracts/adoption-form";
+import { Label } from "@jaci/ui/Label";
 import * as RadioComponent from "@jaci/ui/RadioGroup";
 import * as SelectComponent from "@jaci/ui/Select";
 
@@ -46,3 +48,25 @@ export const FieldSelectTrigger = React.forwardRef<
 });
 
 FieldSelectTrigger.displayName = "FieldSelectTrigger";
+
+export function FieldRadioOptions({ options }: { options: readonly AdoptionOption[] }) {
+  const groupId = React.useId();
+
+  return options.map(({ value, label }, index) => {
+    const id = `${groupId}-${index}`;
+    return (
+      <div key={value} className={styles.radioOption}>
+        <RadioComponent.RadioGroupItem value={value} id={id} />
+        <Label htmlFor={id}>{label}</Label>
+      </div>
+    );
+  });
+}
+
+export function FieldSelectOptions({ options }: { options: readonly AdoptionOption[] }) {
+  return options.map(({ value, label }) => (
+    <SelectComponent.SelectItem key={value} value={value}>
+      {label}
+    </SelectComponent.SelectItem>
+  ));
+}

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { ADOPTION_QUESTION_NUMBERS } from "@abrigo/contracts/adoption-form";
 import { FieldContext } from "./FieldContext";
 import type { FieldError } from "./useWizardForm";
 import styles from "./WizardForm.module.css";
@@ -18,7 +19,7 @@ export function FieldWrapper({
   errors,
   children,
 }: FieldWrapperProps) {
-  const number = label.match(/^\d+\.\d+\.\s*/)?.[0];
+  const number = ADOPTION_QUESTION_NUMBERS[name];
   const error = errors[name];
   const labelId = `${name}-label`;
   const errorId = `${name}-error`;
@@ -30,8 +31,8 @@ export function FieldWrapper({
         data-field-error={error ? true : undefined}
       >
         <label id={labelId} htmlFor={name}>
-          {number && <span className={styles.fieldNumber}>{number}</span>}
-          {number ? label.slice(number.length) : label} {required && <span className={styles.required}>*</span>}
+          {number && <span className={styles.fieldNumber}>{number}.</span>}
+          {number ? ` ${label}` : label} {required && <span className={styles.required}>*</span>}
         </label>
         {children}
         {error && (

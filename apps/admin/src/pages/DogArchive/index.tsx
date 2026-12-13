@@ -6,6 +6,7 @@ import { Input } from "@jaci/ui/Field";
 import { EmptyState } from "@jaci/ui/EmptyState";
 import { dogRouteId, getDogsPage, restoreDog } from "../../services/dogs";
 import type { DogProps } from "../../types/dogs";
+import { LoadedRecordsCallout } from "../../components/LoadedRecordsCallout";
 import { ErrorModal } from "../../components/ErrorModal";
 import styles from "./DogArchive.module.css";
 
@@ -147,12 +148,12 @@ export default function DogArchive() {
         </div>
       )}
 
-      {!loading && nextCursor && <div>
-        <p>A busca e os filtros consideram os registros carregados.</p>
-        <Button type="button" variant="outline" disabled={loadingMore} onClick={() => void loadMore()}>
-          {loadingMore ? "Carregando..." : "Carregar mais registros"}
-        </Button>
-      </div>}
+      <LoadedRecordsCallout
+        hasMore={Boolean(nextCursor)}
+        loading={loading}
+        loadingMore={loadingMore}
+        onLoadMore={() => void loadMore()}
+      />
 
       <ErrorModal
         onReload={() => window.location.reload()}

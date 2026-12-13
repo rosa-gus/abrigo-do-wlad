@@ -6,7 +6,6 @@ import { FirestoreRestError, type FirestoreDocument } from "../_lib/firestore";
 import type { CloudflareEnv } from "../_lib/env";
 import {
   createAdoptionApplicationHandler,
-  fingerprintApplication,
   type AdoptionApplicationDependencies,
 } from "./create";
 
@@ -149,6 +148,7 @@ describe("adoption application runtime", () => {
       increments: [{ documentPath: "system/keys", fieldPath: ["keys", "key-v1", "counter"], amount: 1 }],
     });
     expect(document).toMatchObject({
+      formVersion: 1,
       sensitive: "synthetic-ciphertext",
       keyVersion: "key-v1",
       expiresAt: new Date("2026-09-20T12:00:00.000Z"),
@@ -189,17 +189,17 @@ describe("adoption application runtime", () => {
     expect(harness.verifyRecaptcha).not.toHaveBeenCalled();
   });
 
-  it("returns an idempotent success when Firestore reports a conflict", async () => {
-    const createDocument = vi.fn(async () => {
-      throw new FirestoreRestError("Already exists", 409);
-    });
-    const requestFingerprint = await fingerprintApplication(buildValidAdoptionApplication());
-    const harness = createHarness({
-      createFirestoreClient: () => ({ createDocument, getDocument: async () => ({ id: IDEMPOTENCY_KEY, name: "saved", data: { requestFingerprint, notificationStatus: "sent" } }), updateDocument: async () => ({}) }),
-    });
+  it("confirms an identical version-1 retry after a lost response", async () => {
+    const harness = createHarness();
+    const original = await harness.handler({ request: createRequest(), env: createEnv() });
+    expect(original.status).toBe(201);
+    harness.createDocument.mockRejectedValueOnce(new FirestoreRestError("Already exists", 409));
 
     const response = await harness.handler({
-      request: createRequest(),
+      request: createRequest(JSON.stringify({
+        ...buildValidAdoptionApplication({ captchaToken: "fresh-captcha" }),
+        formVersion: 1,
+      })),
       env: createEnv(),
     });
 
@@ -208,7 +208,61 @@ describe("adoption application runtime", () => {
       message: "Application already submitted",
       data: { id: IDEMPOTENCY_KEY, duplicate: true, notificationEmailSent: true },
     });
-    expect(harness.sendNotification).not.toHaveBeenCalled();
+    expect(harness.sendNotification).toHaveBeenCalledOnce();
+  });
+
+  it("rejects version 2 before verification or persistence", async () => {
+    const harness = createHarness();
+    const response = await harness.handler({
+      request: createRequest(JSON.stringify({ ...buildValidAdoptionApplication(), formVersion: 2 })),
+      env: createEnv(),
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "UNSUPPORTED_FORM_VERSION" });
+    expect(harness.verifyRecaptcha).not.toHaveBeenCalled();
+    expect(harness.createDocument).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, 1])("applies the version-1 conditional rules for declared version %s", async (formVersion) => {
+    const harness = createHarness();
+    const answers = buildValidAdoptionApplication({
+      tipo_moradia: "Alugada",
+      proprietario_permite: "Nao aplica",
+      adestrador: "Não",
+      motivo_nao_adestrar: "Nao se aplica",
+    });
+    const response = await harness.handler({
+      request: createRequest(JSON.stringify({ ...answers, formVersion })),
+      env: createEnv(),
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      errors: { properties: {
+        proprietario_permite: { errors: ["Informe se o proprietário permite animais."] },
+        motivo_nao_adestrar: { errors: ["Informe por que não contrataria um adestrador."] },
+      } },
+    });
+    expect(harness.verifyRecaptcha).not.toHaveBeenCalled();
+    expect(harness.createDocument).not.toHaveBeenCalled();
+  });
+
+  it("persists version 1 without answers to questions that do not apply", async () => {
+    const harness = createHarness();
+    const response = await harness.handler({
+      request: createRequest(JSON.stringify({
+        ...buildValidAdoptionApplication({ proprietario_permite: "Não", motivo_nao_adestrar: "Muito caro" }),
+        formVersion: 1,
+      })),
+      env: createEnv(),
+    });
+
+    expect(response.status).toBe(201);
+    const [, document] = harness.createDocument.mock.calls[0];
+    expect(document.formVersion).toBe(1);
+    expect(document).not.toHaveProperty("proprietario_permite");
+    expect(document).not.toHaveProperty("motivo_nao_adestrar");
   });
 
   it("rejects changed answers under an already-saved idempotency key", async () => {
