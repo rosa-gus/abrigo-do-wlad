@@ -62,7 +62,6 @@ export const ADOPTION_OPTIONS = {
     { value: "Sim", label: "Sim" },
     { value: "Não", label: "Não" },
     { value: "Nao sei", label: "Não sei" },
-    { value: "Nao aplica", label: "Minha casa é própria" },
   ],
   detalhes_moradia: [
     { value: "Casa quintal", label: "Casa com quintal" },
@@ -89,7 +88,6 @@ export const ADOPTION_OPTIONS = {
   ciencia_adaptacao: yesNoMaybe,
   adestrador: yesNo,
   motivo_nao_adestrar: [
-    { value: "Nao se aplica", label: "Não se aplica (contratarei)" },
     { value: "Eu ensinarei", label: "Eu mesmo ensinarei" },
     { value: "Muito caro", label: "É muito caro" },
     { value: "Nao acredito", label: "Não acredito em adestramento" },
@@ -125,5 +123,4 @@ type AdoptionOptionDefaults = {
 
 export const ADOPTION_OPTION_DEFAULTS = {
   sexo: "Não importa",
-  proprietario_permite: "Nao aplica",
 } as const satisfies AdoptionOptionDefaults;

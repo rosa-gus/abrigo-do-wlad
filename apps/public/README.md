@@ -216,14 +216,15 @@ indisponível. Rotas de perfil baseadas diretamente no ID não fazem parte do
 contrato público.
 
 `POST /api/adoption/create` exige um cabeçalho `Idempotency-Key` com UUID v4.
-O corpo inclui `formVersion`, que seleciona o schema de validação. Clientes
-anteriores que omitem esse campo usam a versão 1. Um reenvio com a mesma chave,
-versão e respostas normalizadas confirma a candidatura já registrada sem
-duplicar o documento ou a notificação.
+O formulário de homologação usa `formVersion: 1`. O Worker aplica as mesmas
+regras da v1 quando o campo é omitido. Um reenvio com a mesma chave e as mesmas
+respostas normalizadas confirma a candidatura já registrada sem duplicar o
+documento ou a notificação.
 
-A versão 2 exige uma resposta sobre a permissão do proprietário para imóveis
+A v1 exige uma resposta sobre a permissão do proprietário para imóveis
 alugados e um motivo quando a pessoa responde que não contrataria um adestrador.
-As respostas dessas perguntas são omitidas quando elas não se aplicam.
+O envio omite essas respostas quando as perguntas não se aplicam. Veja o
+[guia de evolução do formulário](../../docs/adoption-form-versioning.md).
 
 Os dados sensíveis da candidatura são criptografados antes da persistência. O
 acesso server-side ao Firestore utiliza a API REST e credenciais de service

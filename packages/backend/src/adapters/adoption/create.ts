@@ -8,7 +8,7 @@ import {
 import { encryptData } from "../encryption";
 import { encryptionCounterIncrement } from "../encryption-counters";
 import { sendEmail, generateAdoptionApplicationEmail } from "../email";
-import { ADOPTION_FORM_VERSIONS, resolveAdoptionFormVersion } from "@abrigo/contracts/adoption-form";
+import { fullFormSchema, resolveAdoptionFormVersion } from "@abrigo/contracts/adoption-form";
 import { z } from "zod";
 import { isAcceptingApplications } from "./availability";
 import { ADOPTION_FIELD_STORAGE } from "./field-storage";
@@ -153,7 +153,7 @@ export function createAdoptionApplicationHandler(
         });
       }
 
-      const validationResult = ADOPTION_FORM_VERSIONS[formVersion].submissionSchema.safeParse(rawData);
+      const validationResult = fullFormSchema.safeParse(rawData);
 
       if (!validationResult.success) {
         return jsonResponse(HTTP_STATUS.BAD_REQUEST, {

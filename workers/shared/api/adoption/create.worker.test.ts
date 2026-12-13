@@ -189,14 +189,11 @@ describe("adoption application runtime", () => {
     expect(harness.verifyRecaptcha).not.toHaveBeenCalled();
   });
 
-  it("confirms an explicit version-1 retry of a legacy record after a lost response", async () => {
-    const createDocument = vi.fn(async () => {
-      throw new FirestoreRestError("Already exists", 409);
-    });
-    const requestFingerprint = "b3935354a004e4bd87859c3e18e725a886130d168be9db144669888d1eed0c17";
-    const harness = createHarness({
-      createFirestoreClient: () => ({ createDocument, getDocument: async () => ({ id: IDEMPOTENCY_KEY, name: "saved", data: { requestFingerprint, notificationStatus: "sent" } }), updateDocument: async () => ({}) }),
-    });
+  it("confirms an identical version-1 retry after a lost response", async () => {
+    const harness = createHarness();
+    const original = await harness.handler({ request: createRequest(), env: createEnv() });
+    expect(original.status).toBe(201);
+    harness.createDocument.mockRejectedValueOnce(new FirestoreRestError("Already exists", 409));
 
     const response = await harness.handler({
       request: createRequest(JSON.stringify({
@@ -211,13 +208,13 @@ describe("adoption application runtime", () => {
       message: "Application already submitted",
       data: { id: IDEMPOTENCY_KEY, duplicate: true, notificationEmailSent: true },
     });
-    expect(harness.sendNotification).not.toHaveBeenCalled();
+    expect(harness.sendNotification).toHaveBeenCalledOnce();
   });
 
-  it("rejects an unsupported form version before verification or persistence", async () => {
+  it("rejects version 2 before verification or persistence", async () => {
     const harness = createHarness();
     const response = await harness.handler({
-      request: createRequest(JSON.stringify({ ...buildValidAdoptionApplication(), formVersion: 999_999 })),
+      request: createRequest(JSON.stringify({ ...buildValidAdoptionApplication(), formVersion: 2 })),
       env: createEnv(),
     });
 
@@ -227,46 +224,43 @@ describe("adoption application runtime", () => {
     expect(harness.createDocument).not.toHaveBeenCalled();
   });
 
-  it("rejects the old defaults for new version-2 submissions and confirms an identical version-1 retry", async () => {
+  it.each([undefined, 1])("applies the version-1 conditional rules for declared version %s", async (formVersion) => {
     const harness = createHarness();
-    const answers = buildValidAdoptionApplication({ tipo_moradia: "Alugada", adestrador: "Não" });
-    const submit = (formVersion: number) => harness.handler({
+    const answers = buildValidAdoptionApplication({
+      tipo_moradia: "Alugada",
+      proprietario_permite: "Nao aplica",
+      adestrador: "Não",
+      motivo_nao_adestrar: "Nao se aplica",
+    });
+    const response = await harness.handler({
       request: createRequest(JSON.stringify({ ...answers, formVersion })),
       env: createEnv(),
     });
 
-    const initial = await submit(1);
-    expect(initial.status).toBe(201);
-    harness.createDocument.mockRejectedValueOnce(new FirestoreRestError("Already exists", 409));
-    const rejection = await submit(2);
-    expect(rejection.status).toBe(400);
-    expect(await rejection.json()).toMatchObject({
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
       errors: { properties: {
         proprietario_permite: { errors: ["Informe se o proprietário permite animais."] },
         motivo_nao_adestrar: { errors: ["Informe por que não contrataria um adestrador."] },
       } },
     });
-    expect(harness.createDocument).toHaveBeenCalledOnce();
-
-    const retry = await submit(1);
-    expect(retry.status).toBe(200);
-    expect(await retry.json()).toMatchObject({ data: { id: IDEMPOTENCY_KEY, duplicate: true } });
-    expect(harness.sendNotification).toHaveBeenCalledOnce();
+    expect(harness.verifyRecaptcha).not.toHaveBeenCalled();
+    expect(harness.createDocument).not.toHaveBeenCalled();
   });
 
-  it("persists version 2 without answers to questions that do not apply", async () => {
+  it("persists version 1 without answers to questions that do not apply", async () => {
     const harness = createHarness();
     const response = await harness.handler({
       request: createRequest(JSON.stringify({
         ...buildValidAdoptionApplication({ proprietario_permite: "Não", motivo_nao_adestrar: "Muito caro" }),
-        formVersion: 2,
+        formVersion: 1,
       })),
       env: createEnv(),
     });
 
     expect(response.status).toBe(201);
     const [, document] = harness.createDocument.mock.calls[0];
-    expect(document.formVersion).toBe(2);
+    expect(document.formVersion).toBe(1);
     expect(document).not.toHaveProperty("proprietario_permite");
     expect(document).not.toHaveProperty("motivo_nao_adestrar");
   });

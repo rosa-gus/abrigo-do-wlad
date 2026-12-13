@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { numberAdoptionQuestions } from "./adoption-question-numbers";
 
 import { ADOPTION_OPTION_DEFAULTS, ADOPTION_OPTIONS, type AdoptionOption } from "./adoption-options-v1";
 
@@ -6,6 +7,69 @@ export { ADOPTION_OPTION_DEFAULTS, ADOPTION_OPTIONS, type AdoptionOption } from 
 
 function hasAdoptionOption(options: readonly AdoptionOption[], value: string): boolean {
   return options.some((option) => option.value === value);
+}
+
+export function requiresOwnerPermission(tipoMoradia: unknown): boolean {
+  return typeof tipoMoradia === "string" && tipoMoradia.trim() === "Alugada";
+}
+
+export function requiresTrainingReason(adestrador: unknown): boolean {
+  return typeof adestrador === "string" && adestrador.trim() === "Não";
+}
+
+export function isAdoptionQuestionApplicable(
+  field: string,
+  answers?: { tipo_moradia?: unknown; adestrador?: unknown },
+): boolean {
+  if (field === "proprietario_permite") return requiresOwnerPermission(answers?.tipo_moradia);
+  if (field === "motivo_nao_adestrar") return requiresTrainingReason(answers?.adestrador);
+  return true;
+}
+
+interface HousingAnswers {
+  tipo_moradia: string;
+  proprietario_permite?: string;
+}
+
+interface TrainingAnswers {
+  adestrador: string;
+  motivo_nao_adestrar?: string;
+}
+
+function checkOwnerPermission(answers: HousingAnswers, context: z.RefinementCtx) {
+  if (requiresOwnerPermission(answers.tipo_moradia) &&
+    !ADOPTION_OPTIONS.proprietario_permite.some(({ value }) => value === answers.proprietario_permite)) {
+    context.addIssue({
+      code: "custom",
+      path: ["proprietario_permite"],
+      message: "Informe se o proprietário permite animais.",
+    });
+  }
+}
+
+function checkTrainingReason(answers: TrainingAnswers, context: z.RefinementCtx) {
+  if (requiresTrainingReason(answers.adestrador) &&
+    !ADOPTION_OPTIONS.motivo_nao_adestrar.some(({ value }) => value === answers.motivo_nao_adestrar)) {
+    context.addIssue({
+      code: "custom",
+      path: ["motivo_nao_adestrar"],
+      message: "Informe por que não contrataria um adestrador.",
+    });
+  }
+}
+
+function withoutInapplicableOwnerPermission<T extends HousingAnswers>(answers: T): T {
+  if (requiresOwnerPermission(answers.tipo_moradia)) return answers;
+  const result = { ...answers };
+  delete result.proprietario_permite;
+  return result;
+}
+
+function withoutInapplicableTrainingReason<T extends TrainingAnswers>(answers: T): T {
+  if (requiresTrainingReason(answers.adestrador)) return answers;
+  const result = { ...answers };
+  delete result.motivo_nao_adestrar;
+  return result;
 }
 
 const ALLOWED_SOCIAL_DOMAINS = [
@@ -310,8 +374,7 @@ export const step4Schema = z.object({
     .trim()
     .min(1, "Selecione o tipo de moradia")
     .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.tipo_moradia, value), "Selecione uma opção válida."),
-  proprietario_permite: z.string().trim().default(ADOPTION_OPTION_DEFAULTS.proprietario_permite)
-    .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.proprietario_permite, value), "Selecione uma opção válida."),
+  proprietario_permite: z.string().trim().optional(),
   detalhes_moradia: z
     .string({
       error: (issue) =>
@@ -360,7 +423,7 @@ export const step4Schema = z.object({
     .trim()
     .min(1, "Selecione o acesso")
     .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.acesso, value), "Selecione uma opção válida."),
-});
+}).superRefine(checkOwnerPermission).overwrite(withoutInapplicableOwnerPermission);
 
 export const step5Schema = z.object({
   outros_animais: z
@@ -449,8 +512,7 @@ export const step6Schema = z.object({
     .trim()
     .min(1, "Selecione uma opção")
     .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.adestrador, value), "Selecione uma opção válida."),
-  motivo_nao_adestrar: z.string().trim().optional()
-    .refine((value) => value === undefined || value === "" || hasAdoptionOption(ADOPTION_OPTIONS.motivo_nao_adestrar, value), "Selecione uma opção válida."),
+  motivo_nao_adestrar: z.string().trim().optional(),
   carro: z
     .string({
       error: (issue) =>
@@ -483,7 +545,7 @@ export const step6Schema = z.object({
     .trim()
     .min(1, "Selecione uma opção")
     .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.gasto_mensal, value), "Selecione uma opção válida."),
-});
+}).superRefine(checkTrainingReason).overwrite(withoutInapplicableTrainingReason);
 
 export const step7Schema = z.object({
   divulgacao: z
@@ -645,6 +707,7 @@ export const step10Schema = z.object({
     })
     .trim()
     .min(3, "Responda a questão"),
+  obs: z.string().trim().optional(),
   termo_nao_repassar: z
     .string({
       error: (issue) =>
@@ -653,7 +716,6 @@ export const step10Schema = z.object({
     .trim()
     .min(1, "Selecione uma opção")
     .refine((value) => hasAdoptionOption(ADOPTION_OPTIONS.termo_nao_repassar, value), "Selecione uma opção válida."),
-  obs: z.string().trim().optional(),
 });
 
 export const ADOPTION_STEPS = [
@@ -679,9 +741,27 @@ type UnionToIntersection<T> =
 
 type AdoptionFormShape = UnionToIntersection<(typeof stepSchemas)[number]["shape"]>;
 const adoptionFormShape = Object.assign({}, ...stepSchemas.map(({ shape }) => shape)) as AdoptionFormShape;
-export const adoptionFormSchema = z.object(adoptionFormShape);
+type QuestionId = keyof AdoptionFormShape | "preferencias";
 
-export const fullFormSchema = adoptionFormSchema.extend({ captchaToken: z.string().trim() });
+const questionParents = {
+  porte: "preferencias",
+  sexo: "preferencias",
+  idade_animal: "preferencias",
+  personalidade: "preferencias",
+  atividade: "preferencias",
+  proprietario_permite: "tipo_moradia",
+} as const satisfies Partial<Record<QuestionId, QuestionId>>;
+
+export const ADOPTION_QUESTION_NUMBERS = numberAdoptionQuestions(ADOPTION_STEPS, questionParents);
+
+// The complete submission uses the same cross-field checks as each step.
+export const adoptionFormSchema = z.object(adoptionFormShape)
+  .superRefine(checkOwnerPermission)
+  .superRefine(checkTrainingReason)
+  .overwrite(withoutInapplicableOwnerPermission)
+  .overwrite(withoutInapplicableTrainingReason);
+
+export const fullFormSchema = adoptionFormSchema.safeExtend({ captchaToken: z.string().trim() });
 
 export type FormData = z.infer<typeof fullFormSchema>;
 

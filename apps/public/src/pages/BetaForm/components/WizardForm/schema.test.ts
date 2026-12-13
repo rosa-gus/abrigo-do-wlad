@@ -15,7 +15,6 @@ import {
   buildValidAdoptionApplication,
 } from "../../../../test/fixtures/adoption";
 import {
-  ADOPTION_FORM_VERSIONS,
   fullFormSchema,
   step1Schema,
   step2Schema,
@@ -238,16 +237,11 @@ describe("fronteiras dos schemas", () => {
     expect(result.animal_especifico).toBeUndefined();
   });
 
-  it("preserva os padrões históricos e omite a permissão em moradia própria na versão 2", () => {
+  it("aplica o padrão de sexo e omite a permissão em moradia própria", () => {
     const step3Input = withoutField(VALID_STEP_3, "sexo");
-    const step4Input = withoutField(VALID_STEP_4, "proprietario_permite");
 
     expect(step3Schema.parse(step3Input).sexo).toBe("Não importa");
-    expect(ADOPTION_FORM_VERSIONS[1].answersSchema.parse({
-      ...VALID_ADOPTION_APPLICATION,
-      proprietario_permite: undefined,
-    }).proprietario_permite).toBe("Nao aplica");
-    expect(step4Schema.parse(step4Input)).not.toHaveProperty("proprietario_permite");
+    expect(step4Schema.parse(VALID_STEP_4)).not.toHaveProperty("proprietario_permite");
   });
 
   it.each([undefined, "", "Nao aplica"])("rejeita permissão %j para aluguel na etapa e no envio", (proprietario_permite) => {
@@ -274,7 +268,7 @@ describe("fronteiras dos schemas", () => {
     }
   });
 
-  it("aceita as respostas aplicáveis e omite as respostas fora de contexto no envio da versão 2", () => {
+  it("aceita as respostas aplicáveis e omite as respostas fora de contexto no envio da versão 1", () => {
     expect(fullFormSchema.parse({
       ...VALID_ADOPTION_APPLICATION,
       tipo_moradia: "Alugada",
@@ -335,9 +329,9 @@ describe("formulário completo", () => {
   });
 
   it("mantém a fixture alinhada aos campos do contrato completo", () => {
-    expect(Object.keys(VALID_ADOPTION_APPLICATION).sort()).toEqual(
-      Object.keys(fullFormSchema.shape).sort(),
-    );
+    expect(
+      Object.keys({ ...VALID_ADOPTION_APPLICATION, proprietario_permite: "Sim", motivo_nao_adestrar: "Outro" }).sort(),
+    ).toEqual(Object.keys(fullFormSchema.shape).sort());
   });
 
   it("cria uma nova candidatura sem alterar a fixture base", () => {

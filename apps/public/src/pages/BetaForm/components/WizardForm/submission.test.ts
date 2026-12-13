@@ -55,7 +55,7 @@ test("reuses the idempotency key until the submission succeeds", () => {
 
   assert.match(firstAttempt.idempotencyKey, /^[0-9a-f-]{36}$/i);
   assert.deepEqual(retry, firstAttempt);
-  assert.equal(firstAttempt.formVersion, 2);
+  assert.equal(firstAttempt.formVersion, 1);
   assert.deepEqual(JSON.parse(storage.getItem(ADOPTION_IDEMPOTENCY_STORAGE_KEY)!), firstAttempt);
 
   clearIdempotencyKey(storage);

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ADOPTION_FORM_VERSIONS, CURRENT_ADOPTION_FORM_VERSION } from "@abrigo/contracts/adoption-form";
+import { ADOPTION_QUESTION_NUMBERS } from "@abrigo/contracts/adoption-form";
 import { FieldContext } from "./FieldContext";
 import type { FieldError } from "./useWizardForm";
 import styles from "./WizardForm.module.css";
@@ -19,7 +19,7 @@ export function FieldWrapper({
   errors,
   children,
 }: FieldWrapperProps) {
-  const number = ADOPTION_FORM_VERSIONS[CURRENT_ADOPTION_FORM_VERSION].questionNumbers[name];
+  const number = ADOPTION_QUESTION_NUMBERS[name];
   const error = errors[name];
   const labelId = `${name}-label`;
   const errorId = `${name}-error`;

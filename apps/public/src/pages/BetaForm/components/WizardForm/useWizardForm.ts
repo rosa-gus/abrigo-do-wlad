@@ -1,6 +1,6 @@
 import * as React from "react";
 import { z } from "zod";
-import { ADOPTION_FORM_VERSIONS, ADOPTION_STEPS, CURRENT_ADOPTION_FORM_VERSION, adoptionFormSchema, isAdoptionQuestionApplicable, type AdoptionFormVersion } from "@abrigo/contracts/adoption-form";
+import { ADOPTION_STEPS, adoptionFormSchema, isAdoptionQuestionApplicable } from "@abrigo/contracts/adoption-form";
 import { useNavigate, useParams } from "react-router";
 
 import { ADOPTION_IDEMPOTENCY_STORAGE_KEY } from "./submission";
@@ -24,19 +24,19 @@ export interface WizardStepProps {
 
 export const WIZARD_STORAGE_ERROR = "Não foi possível recuperar ou salvar o preenchimento neste navegador. As respostas que aparecem na tela continuam nesta aba, mas podem ser perdidas se você recarregar ou fechar a página.";
 
-function readSavedWizard(pendingVersion: number | undefined): {
+function readSavedWizard(): {
   formData: DraftAnswers;
   highestStep: number;
   storageError: string | null;
 } {
   try {
-    return { ...restoreWizardDraft(sessionStorage, pendingVersion), storageError: null };
+    return { ...restoreWizardDraft(sessionStorage), storageError: null };
   } catch {
     return { formData: {}, highestStep: 0, storageError: WIZARD_STORAGE_ERROR };
   }
 }
 
-export function useWizardForm(pendingVersion?: number) {
+export function useWizardForm() {
   const { step } = useParams<{ step: string }>();
   const navigate = useNavigate();
 
@@ -50,7 +50,7 @@ export function useWizardForm(pendingVersion?: number) {
     ADOPTION_STEPS.length - 1,
   );
 
-  const [savedWizard] = React.useState(() => readSavedWizard(pendingVersion));
+  const [savedWizard] = React.useState(readSavedWizard);
   const [formData, setFormData] = React.useState(savedWizard.formData);
   const [storageError, setStorageError] = React.useState(savedWizard.storageError);
   const submittedRef = React.useRef(false);
@@ -114,8 +114,8 @@ export function useWizardForm(pendingVersion?: number) {
     return true;
   }, [currentStep, formData]);
 
-  const validateAllSteps = React.useCallback((formVersion: AdoptionFormVersion = CURRENT_ADOPTION_FORM_VERSION) => {
-    const result = ADOPTION_FORM_VERSIONS[formVersion].answersSchema.safeParse(formData);
+  const validateAllSteps = React.useCallback(() => {
+    const result = adoptionFormSchema.safeParse(formData);
     if (result.success) {
       setErrors({});
       return result.data;

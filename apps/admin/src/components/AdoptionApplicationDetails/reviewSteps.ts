@@ -1,4 +1,4 @@
-import { ADOPTION_FORM_VERSIONS, LEGACY_ADOPTION_FORM_VERSION, resolveAdoptionFormVersion, type AdoptionFormVersion, type AdoptionOption } from "@abrigo/contracts/adoption-form";
+import { ADOPTION_OPTIONS, ADOPTION_QUESTION_NUMBERS, ADOPTION_STEPS, isAdoptionQuestionApplicable, type AdoptionStepId, type AdoptionOption } from "@abrigo/contracts/adoption-form";
 import type { LucideIcon } from "lucide-react";
 import {
   CheckCircle,
@@ -20,9 +20,6 @@ interface AdoptionField {
   options?: readonly AdoptionOption[];
 }
 
-const { options: reviewChoices } = ADOPTION_FORM_VERSIONS[LEGACY_ADOPTION_FORM_VERSION];
-type ReviewStepId = (typeof ADOPTION_FORM_VERSIONS)[AdoptionFormVersion]["steps"][number]["id"];
-
 export interface AdoptionReviewStep {
   id: string;
   label: string;
@@ -30,7 +27,7 @@ export interface AdoptionReviewStep {
   fields: readonly AdoptionField[];
 }
 
-const REVIEW_SECTIONS: Record<ReviewStepId, Pick<AdoptionReviewStep, "icon" | "fields">> = {
+const REVIEW_SECTIONS: Record<AdoptionStepId, Pick<AdoptionReviewStep, "icon" | "fields">> = {
   "dados-pessoais": {
     icon: User,
     fields: [
@@ -60,11 +57,11 @@ const REVIEW_SECTIONS: Record<ReviewStepId, Pick<AdoptionReviewStep, "icon" | "f
     fields: [
       { key: "motivo", label: "Motivo da adoção" },
       { key: "animal_especifico", label: "Animal específico" },
-      { key: "porte", label: "Porte", options: reviewChoices.porte },
-      { key: "sexo", label: "Sexo", options: reviewChoices.sexo },
-      { key: "idade_animal", label: "Idade", options: reviewChoices.idade_animal },
-      { key: "personalidade", label: "Personalidade", options: reviewChoices.personalidade },
-      { key: "atividade", label: "Atividade principal", options: reviewChoices.atividade },
+      { key: "porte", label: "Porte", options: ADOPTION_OPTIONS.porte },
+      { key: "sexo", label: "Sexo", options: ADOPTION_OPTIONS.sexo },
+      { key: "idade_animal", label: "Idade", options: ADOPTION_OPTIONS.idade_animal },
+      { key: "personalidade", label: "Personalidade", options: ADOPTION_OPTIONS.personalidade },
+      { key: "atividade", label: "Atividade principal", options: ADOPTION_OPTIONS.atividade },
     ],
   },
   "moradia": {
@@ -151,40 +148,26 @@ const REVIEW_SECTIONS: Record<ReviewStepId, Pick<AdoptionReviewStep, "icon" | "f
   },
 };
 
-function buildReviewSteps(version: AdoptionFormVersion): readonly AdoptionReviewStep[] {
-  const { steps, questionNumbers } = ADOPTION_FORM_VERSIONS[version];
+const reviewSteps: readonly AdoptionReviewStep[] = ADOPTION_STEPS.map(({ id, label, schema }) => {
+  const { icon, fields } = REVIEW_SECTIONS[id];
+  const fieldsByKey = new Map<string, AdoptionField>(fields.map((field) => [field.key, field]));
 
-  return steps.map(({ id, label, schema }) => {
-    const { icon, fields } = REVIEW_SECTIONS[id];
-    const fieldsByKey = new Map<string, AdoptionField>(fields.map((field) => [field.key, field]));
-
-    return {
-      id,
-      label,
-      icon,
-      fields: Object.keys(schema.shape).flatMap((key) => {
-        const field = fieldsByKey.get(key);
-        return field ? [{ ...field, number: questionNumbers[key] }] : [];
-      }),
-    };
-  });
-}
-
-const reviewStepsByVersion: Record<AdoptionFormVersion, readonly AdoptionReviewStep[]> = {
-  1: buildReviewSteps(1),
-  2: buildReviewSteps(2),
-};
+  return {
+    id,
+    label,
+    icon,
+    fields: Object.keys(schema.shape).flatMap((key) => {
+      const field = fieldsByKey.get(key);
+      return field ? [{ ...field, number: ADOPTION_QUESTION_NUMBERS[key] }] : [];
+    }),
+  };
+});
 
 export function getAdoptionReviewSteps(
-  application?: Pick<AdoptionRequest, "formVersion" | "tipo_moradia" | "adestrador">,
+  application?: Pick<AdoptionRequest, "tipo_moradia" | "adestrador">,
 ): readonly AdoptionReviewStep[] {
-  const version = resolveAdoptionFormVersion(application?.formVersion) ?? LEGACY_ADOPTION_FORM_VERSION;
-  const steps = reviewStepsByVersion[version];
-  if (version !== 2) return steps;
-
-  const { isQuestionApplicable } = ADOPTION_FORM_VERSIONS[version];
-  return steps.map((step) => ({
+  return reviewSteps.map((step) => ({
     ...step,
-    fields: step.fields.filter(({ key }) => isQuestionApplicable(key, application)),
+    fields: step.fields.filter(({ key }) => isAdoptionQuestionApplicable(key, application)),
   }));
 }

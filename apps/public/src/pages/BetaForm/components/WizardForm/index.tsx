@@ -224,14 +224,8 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
     resetForm,
     completeForm,
     fillFormWithSampleData,
-  } = useWizardForm(submissionAttempt?.formVersion);
+  } = useWizardForm();
   const [showResumeNotice, setShowResumeNotice] = React.useState(restoredDraft);
-  const pendingVersion = submissionAttempt?.formVersion;
-  const canConfirmPreviousVersion =
-    pendingVersion !== undefined &&
-    pendingVersion !== CURRENT_ADOPTION_FORM_VERSION &&
-    resolveAdoptionFormVersion(pendingVersion) !== undefined;
-
   const hasAnswers = Object.values(formData).some(
     (value) => String(value ?? "").trim() !== "",
   );
@@ -309,7 +303,7 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
       setSubmitError("Esta versão do formulário não está disponível. Suas respostas continuam nesta aba.");
       return;
     }
-    const validatedData = validateAllSteps(formVersion);
+    const validatedData = validateAllSteps();
     if (!validatedData) return;
     submissionLockedRef.current = true;
     setIsSubmitting(true);
@@ -594,11 +588,6 @@ export function WizardForm({ onSubmitSuccess, onSubmitError, onStorageError }: W
             event.preventDefault();
             if (!termDeclined) void submitApplication();
           }}>
-            {canConfirmPreviousVersion && (
-              <Button type="button" disabled={isSubmitting || isSubmitted} onClick={() => void submitApplication()}>
-                Confirmar envio anterior
-              </Button>
-            )}
             <StepComponent {...stepProps} />
 
             {/* Error summary */}

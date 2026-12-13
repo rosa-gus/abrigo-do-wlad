@@ -242,14 +242,13 @@ Animação de transição entre steps:
 - Ao adicionar uma etapa, registre seu ID, título e schema na versão do questionário. Use esse ID para cadastrar o componente e a descrição em `STEP_VIEWS` e a seção da ficha em `reviewSteps.ts`, no painel. A ficha impressa usa as mesmas seções do painel.
 - A etapa **Sobre a Adoção** também usa os rótulos das alternativas na ficha e na impressão. Valores antigos sem alternativa correspondente aparecem como foram armazenados.
 
-### Mudanças incompatíveis
+### Evolução do contrato
 
-- Registre um novo schema em `ADOPTION_FORM_VERSIONS` ao adicionar campos obrigatórios, retirar campos ou alterar valores aceitos, padrões ou normalização. Mantenha o schema anterior disponível para que abas já abertas e reenvios continuem usando a validação original.
-- O rascunho guarda o ID da última etapa liberada e a versão do questionário. Na retomada, o wizard reaproveita as respostas reconhecidas e revalida as etapas anteriores. Rascunhos do formato antigo são lidos pela ordem original da versão 1.
-- A chave de idempotência e a versão da tentativa são guardadas juntas. Enquanto o envio estiver sem confirmação, suas respostas continuam disponíveis para a validação original.
-- Registre as seções históricas em `apps/admin/src/components/AdoptionApplicationDetails/reviewSteps.ts` e preserve os campos antigos em `ADOPTION_DETAIL_FIELDS`. Use outra chave quando a pergunta passar a ter um significado diferente.
-
-A versão ativa é a 2. As regras em `adoption-form-v2.ts` ligam a permissão do proprietário ao aluguel e a justificativa à recusa de contratar adestrador. O rascunho mantém as respostas ao alternar opções durante o preenchimento. O schema omite respostas de perguntas que ficaram fora do envio, e a ficha da versão 2 mostra apenas as perguntas aplicáveis. A versão 1 preserva as respostas originais na ficha.
+A versão 1 é o questionário de homologação. O wizard reaproveita as respostas
+salvas e revalida as etapas ao retomar um rascunho. A chave de idempotência
+identifica a tentativa até a confirmação. Consulte o
+[guia de evolução do formulário](../../../../../../../docs/adoption-form-versioning.md)
+para mudanças após a entrada em produção.
 
 ---
 

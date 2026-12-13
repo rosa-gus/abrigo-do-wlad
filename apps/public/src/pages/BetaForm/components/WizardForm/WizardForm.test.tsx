@@ -305,7 +305,7 @@ describe("WizardForm", () => {
       VALID_ADOPTION_APPLICATION.nome_adotante,
     );
     expect(body.captchaToken).toBe("captcha-final");
-    expect(body.formVersion).toBe(2);
+    expect(body.formVersion).toBe(1);
     expect(
       sessionStorage.getItem(ADOPTION_IDEMPOTENCY_STORAGE_KEY),
     ).toBeNull();
@@ -403,11 +403,17 @@ describe("WizardForm", () => {
     expect(screen.queryByText("Token inválido.")).not.toBeInTheDocument();
   });
 
-  it("retoma o rascunho da versão 1 na primeira pergunta que precisa de revisão na versão 2", async () => {
+  it("retoma o rascunho de homologação na primeira etapa que precisa de revisão", async () => {
     sessionStorage.setItem(WIZARD_STORAGE_KEYS.draft, JSON.stringify({
       formVersion: 1,
       highestStepId: "finalizacao",
-      answers: { ...VALID_ADOPTION_APPLICATION, tipo_moradia: "Alugada", adestrador: "Não" },
+      answers: {
+        ...VALID_ADOPTION_APPLICATION,
+        tipo_moradia: "Alugada",
+        proprietario_permite: "Nao aplica",
+        adestrador: "Não",
+        motivo_nao_adestrar: "Nao se aplica",
+      },
     }));
     const user = userEvent.setup();
     renderWizard("/beta/formulario/step/10");
@@ -430,37 +436,27 @@ describe("WizardForm", () => {
     await screen.findByRole("heading", { name: /Etapa 7 de 10/ });
 
     expect(JSON.parse(sessionStorage.getItem(WIZARD_STORAGE_KEYS.draft)!)).toMatchObject({
-      formVersion: 2,
+      formVersion: 1,
       highestStepId: "termos",
       answers: { obs: VALID_ADOPTION_APPLICATION.obs, proprietario_permite: "Nao sei", motivo_nao_adestrar: "Muito caro" },
     });
   });
 
-  it("confirma um envio da versão 1 com a chave original sem exigir as respostas da versão 2", async () => {
-    const key = "123e4567-e89b-42d3-a456-426614174000";
+  it("confirma um reenvio da versão 1 com a chave original", async () => {
+    const key = crypto.randomUUID();
     sessionStorage.setItem(ADOPTION_IDEMPOTENCY_STORAGE_KEY, JSON.stringify({ idempotencyKey: key, formVersion: 1 }));
     prepareLastStep();
-    sessionStorage.setItem(WIZARD_STORAGE_KEYS.formData, JSON.stringify({
-      ...VALID_ADOPTION_APPLICATION,
-      tipo_moradia: "Alugada",
-      adestrador: "Não",
-    }));
     installRecaptcha();
     const fetchMock = vi.fn().mockResolvedValue(Response.json({ data: { id: key, duplicate: true } }));
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     const { onSubmitSuccess } = renderWizard("/beta/formulario/step/10");
 
-    await screen.findByRole("heading", { name: /Etapa 4 de 10/ });
-    await user.click(screen.getByRole("button", { name: "Confirmar envio anterior" }));
+    await user.click(screen.getByRole("button", { name: "Enviar Respostas" }));
     await waitFor(() => expect(onSubmitSuccess).toHaveBeenCalledWith({ applicationId: key }));
     const [, request] = fetchMock.mock.calls[0];
     expect(request.headers["Idempotency-Key"]).toBe(key);
-    expect(JSON.parse(request.body)).toMatchObject({
-      formVersion: 1,
-      proprietario_permite: "Nao aplica",
-      motivo_nao_adestrar: "Nao se aplica",
-    });
+    expect(JSON.parse(request.body)).toMatchObject({ formVersion: 1 });
   });
 
   it("reutiliza a chave e a versão da tentativa após uma falha e a reabertura do wizard", async () => {
@@ -507,7 +503,7 @@ describe("WizardForm", () => {
     expect(secondHeaders["Idempotency-Key"]).toBe(
       firstHeaders["Idempotency-Key"],
     );
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ formVersion: 2 });
-    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({ formVersion: 2, captchaToken: "fresh-captcha" });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ formVersion: 1 });
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({ formVersion: 1, captchaToken: "fresh-captcha" });
   });
 });

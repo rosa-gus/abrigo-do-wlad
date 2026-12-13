@@ -1,7 +1,4 @@
-import {
-  CURRENT_ADOPTION_FORM_VERSION,
-  LEGACY_ADOPTION_FORM_VERSION,
-} from "@abrigo/contracts/adoption-form";
+import { CURRENT_ADOPTION_FORM_VERSION } from "@abrigo/contracts/adoption-form";
 
 interface AdoptionSubmissionPayload {
   message?: unknown;
@@ -47,7 +44,7 @@ export function readAdoptionAttempt(storage?: Storage): AdoptionAttempt | null {
     const saved = (storage ?? window.sessionStorage).getItem(ADOPTION_IDEMPOTENCY_STORAGE_KEY)?.trim();
     if (!saved) return null;
     if (!saved.startsWith("{")) {
-      return { idempotencyKey: saved, formVersion: LEGACY_ADOPTION_FORM_VERSION };
+      return { idempotencyKey: saved, formVersion: CURRENT_ADOPTION_FORM_VERSION };
     }
 
     const attempt: unknown = JSON.parse(saved);
