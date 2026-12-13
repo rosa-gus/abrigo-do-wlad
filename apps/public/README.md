@@ -139,18 +139,17 @@ O Worker envia uma requisição `POST` ao Apps Script implantado com `secret`,
 `subject`, `text`, `html` e `debug`. O código do Apps Script é mantido fora deste
 repositório.
 O destinatário é fixado no script: `debug: true` envia para a conta `.dev` e
-qualquer outro valor envia para o abrigo. O wizard no servidor Vite de
-desenvolvimento e a rota de teste enviam `debug: true`; o envio também usa debug
-quando `APP_ENV` não é `production`. A rota de teste só funciona com
-`APP_ENV=local`. O Worker só considera o envio
+qualquer outro valor envia para o abrigo. As candidaturas enviadas pelo wizard
+no servidor Vite de desenvolvimento usam `debug: true`. Esse modo também é
+usado quando `APP_ENV` é diferente de `production`. O Worker considera o envio
 concluído quando recebe uma resposta JSON com `ok: true`.
 
 Configure `EMAIL_WEBHOOK_URL` e `EMAIL_WEBHOOK_SECRET` como **Secrets** do Worker
 público na Dashboard da Cloudflare. O segundo valor deve ser o mesmo da
 propriedade `EMAIL_WEBHOOK_SECRET` no Apps Script. Não coloque a URL de produção
-em `wrangler.jsonc` ou em arquivos locais de desenvolvimento. Para testar
-localmente, use valores locais em `.dev.vars.local`; a rota de teste usa a conta `.dev`
-mesmo quando aponta para o script de produção.
+em `wrangler.jsonc` ou em arquivos locais de desenvolvimento. Para testar a
+notificação, configure os valores em `.dev.vars.local`, use **Preencher com
+dados fictícios** no wizard e envie o formulário.
 
 ## API pública
 
@@ -165,7 +164,6 @@ os Static Assets da SPA e processa as rotas `/api/*`.
 | `GET`  | `/api/dogs`                     | Retorna uma página filtrada do catálogo rotativo armazenado no KV. |
 | `GET`  | `/api/dogs/by-slug/:publicSlug` | Retorna o perfil público de um cão pelo slug canônico.             |
 | `POST` | `/api/adoption/create`          | Valida e registra uma candidatura de adoção.                       |
-| `GET`  | `/api/tests/email`              | Testa o envio para e-mail de debug apenas em desenvolvimento.      |
 
 Cada cão publicado no feed possui um `publicSlug` gerado automaticamente a
 partir de `nome` (por exemplo, `Paçoca` torna-se `pacoca`). O slug é reservado

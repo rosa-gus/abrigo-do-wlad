@@ -8,6 +8,5 @@ export async function handleApiRequest(request: Request, services: AppServices):
   const profile = path.match(/^\/api\/dogs\/by-slug\/([^/]+)$/);
   if (profile) return services.dogProfile(request, profile[1]);
   if (path === "/api/adoption/create") return services.createAdoption(request);
-  if (path === "/api/tests/email" && services.local) return services.debugEmail(request);
   return jsonResponse(404, { message: "Route not found." });
 }

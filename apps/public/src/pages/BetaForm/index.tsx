@@ -298,23 +298,6 @@ export default function BetaForm() {
               >
                 Pré-visualizar falha
               </Button>
-              <Button
-                size="sm"
-                variant="success"
-                leftIcon={<Lucide.TestTube size={18} />}
-                onClick={async () => {
-                  try {
-                    const res = await fetch('/api/tests/email');
-                    const body = await res.json();
-                    alert(res.ok ? `Sucesso: ${body.message}` : `Erro: ${body.message}`);
-                  } catch (e) {
-                    alert('Falha na requisição. O servidor está rodando?');
-                    console.error(e);
-                  }
-                }}
-              >
-                Testar e-mail de notificação
-              </Button>
             </div>
           )}
         </div>
