@@ -1,253 +1,277 @@
-/* Grid Interno */
-.contentGrid {
+.modalContent[data-size="fullscreen-mobile"] {
+  --profile-padding: clamp(1.25rem, 3vw, 2.5rem);
+
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 1rem;
-  min-height: 100%;
-  align-items: start;
+  width: min(95vw, 1300px);
+  height: 85dvh;
+  max-height: 85dvh;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  background-color: transparent;
+  box-shadow: none;
 }
 
-.carouselContainer {
-  position: sticky;
-  top: 0;
-  height: 85vh;
-  max-height: 100%;
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.profileActions {
+  position: absolute;
+  z-index: 3;
+  top: .75rem;
+  right: .75rem;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: visible;
+  gap: .25rem;
+}
+
+.gallery {
+  position: relative;
+  display: grid;
+  min-height: 0;
+  overflow: hidden;
+  place-items: center;
   border-radius: var(--radius-lg);
-  background-color: rgba(0, 0, 0, 0.435);
+  background-color: var(--surface-water);
+  color: var(--text-muted);
 }
 
 .carouselImage {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center;
   pointer-events: none;
-  border-radius: var(--radius-lg);
 }
 
-/* container de navegação */
 .carouselButtons {
   position: absolute;
-  z-index: 20;
-  bottom: 0;
-  left: 0;
+  z-index: 2;
+  inset-inline: 0;
+  bottom: clamp(.75rem, 4vw, 2rem);
   display: flex;
-  align-items: center;
   justify-content: center;
-  width: 100%;
-  padding: 2rem;
-  flex-direction: column;
+  padding-inline: .75rem;
 }
 
 .details {
-  position: relative;
-  gap: 2.5rem;
-  padding: 2.5rem;
   display: flex;
-  justify-content: space-around;
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  align-self: start;
   flex-direction: column;
-  min-height: 85vh;
-  background-color: var(--surface-card);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border);
-}
-
-.modalScrollArea {
-  --scroll-shadow-inline-start: calc(54.545% + 0.455rem);
-
-  border: none;
-  border-radius: var(--radius-lg);
-}
-
-.detailsHeader {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-.modalContent {
-  padding: 0;
   overflow: hidden;
-  background-color: transparent;
-  border: none;
-  box-shadow: none;
-}
-
-@media (min-width: 769px) {
-  .modalContent {
-    width: 95vw;
-    max-width: 1300px;
-    height: 85vh;
-  }
-}
-
-.closeButton {
-  position: absolute;
-  right: 15px;
-  top: 15px;
-}
-
-.mobileCloseButton {
-  background-color: var(--surface-card);
   border: 1px solid var(--border);
-  box-shadow: var(--shadow-sm);
-}
-
-.titleWrapper {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-}
-
-.title {
-  font-size: 2.5rem;
-  color: var(--text-primary);
-  line-height: 1;
-  letter-spacing: var(--tracking-display);
-}
-
-.instagramPill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 18px;
   border-radius: var(--radius-lg);
-  background: linear-gradient(
-    45deg,
-    #f09433 0%,
-    #e6683c 25%,
-    #dc2743 50%,
-    #cc2366 75%,
-    #bc1888 100%
+  background-color: var(--surface-card);
+}
+
+.details .modalScrollArea {
+  --scroll-shadow-top-height: 5rem;
+  --scroll-shadow-top-background: radial-gradient(
+    ellipse 8.25rem var(--scroll-shadow-top-height) at top right,
+    var(--surface-card) 78%,
+    transparent
   );
-  color: var(--always-white);
-  font-size: 0.95rem;
-  font-weight: 600;
-  box-shadow: 0 4px 15px rgba(220, 39, 67, 0.2);
-  transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
-}
 
-.description {
-  color: var(--text-secondary);
-  line-height: 1.6;
-  text-align: start;
-}
-
-.badges {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.callouts {
-  display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
-  gap: 0.75rem;
+  height: auto;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.modalScrollArea > [data-radix-scroll-area-viewport] {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+
+.scrollContent:focus-visible {
+  outline-offset: -3px;
+}
+
+.profile {
+  display: grid;
+  gap: 1.3rem;
+  padding: var(--profile-padding);
+  overflow-wrap: anywhere;
+}
+
+.profileHeader .title {
+  max-width: none;
+  margin: .15rem 0 .95rem;
+  padding-inline-end: 4rem;
+  color: var(--text-primary);
+  font: 400 clamp(1.9rem, 3.4vw, 2.65rem)/1.45 var(--font-dog-voice);
+}
+
+.greeting {
+  display: block;
+  color: var(--text-secondary);
+  font-size: .875rem;
+  font-weight: 500;
+}
+
+.facts,
+.health {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  color: var(--text-secondary);
+  font-size: .875rem;
+  font-weight: 500;
+}
+
+.facts {
+  flex-wrap: wrap;
+  gap: .65rem;
+}
+
+.health {
+  margin-top: .35rem;
+}
+
+.health svg,
+.instagramLink svg,
+.interestHeart {
+  flex: none;
+}
+
+.story h3 {
+  margin-bottom: .2rem;
+  color: var(--text-primary);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.temperament p,
+.story p {
+  color: var(--text-secondary);
+  white-space: pre-line;
+}
+
+.story .characteristic {
+  font-size: .875rem;
+}
+
+.story p + .characteristic {
+  margin-top: .75rem;
+}
+
+.profile .instagramLink {
+  display: inline-flex;
+  min-height: 2.75rem;
+  justify-self: start;
+  align-items: center;
+  gap: .5rem;
+  padding: .5rem .85rem;
+  border-radius: var(--radius);
+  background-color: var(--surface-water);
+  color: var(--primary);
+  font-size: .875rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.profile .instagramLink:hover {
+  background-color: color-mix(in srgb, var(--surface-water), var(--primary) 12%);
+}
+
+.shareFeedback {
+  color: var(--text-secondary);
+  font-size: .85rem;
+}
+
+.shareFeedback:not(:empty) {
+  margin-top: .45rem;
 }
 
 .footer {
-  margin-top: auto;
-  display: flex;
-  width: 100%;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.5rem;
-}
-
-.footerActions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.75rem;
+  flex: none;
+  padding: .85rem var(--profile-padding);
+  border-top: 1px solid var(--border-light);
+  background-color: var(--surface-card);
 }
 
 .interestLink {
   display: flex;
-  text-decoration: none;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  padding: .7rem 1rem;
+  border-radius: var(--radius);
+  background-color: var(--action);
+  color: var(--text-on-action);
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  transition: var(--transition);
 }
 
-.shareFeedback {
-  min-height: 1.25rem;
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 0.85rem;
+.interestLink:hover {
+  background-color: var(--action-hover);
 }
 
-/* media query */
-@media (max-width: 768px) {
-  .modalScrollArea {
-    --scroll-shadow-inline-start: 0;
+.interestHeart {
+  fill: currentColor;
+  fill-opacity: 0;
+}
 
-    border-radius: inherit;
+.interestLink:is(:focus-visible, :active) .interestHeart {
+  fill-opacity: 1;
+}
+
+@media (hover: hover) {
+  .interestLink:hover .interestHeart {
+    fill-opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .interestHeart {
+    transition: fill-opacity 160ms ease-out;
+  }
+}
+
+@media (width < 768px) {
+  .modalContent[data-size="fullscreen-mobile"] {
+    grid-template-columns: minmax(0, 1fr);
+    width: calc(100vw - .5rem);
+    height: calc(100dvh - .5rem);
+    max-height: calc(100dvh - .5rem);
+    border-radius: var(--radius);
   }
 
-  .modalContent {
-    background-color: var(--surface-card);
-  }
-
-  .contentGrid {
-    grid-template-columns: 1fr;
-  }
-
-  .carouselContainer {
-    position: relative;
-    height: 450px;
-    max-height: none;
-  }
-
-  .carouselImage {
+  .gallery {
+    height: clamp(12rem, 45dvh, 25rem);
     border-radius: 0;
   }
 
   .details {
-    padding: 1.5rem;
-    min-height: 0;
-    text-align: start;
-    justify-content: flex-start;
-    align-items: stretch;
-    border: none;
+    align-self: stretch;
+    border: 0;
+    border-radius: inherit;
   }
 
-  .carouselButtons {
-    flex-direction: row;
-    justify-content: space-between;
+  .profileHeader .title {
+    padding-inline-end: 0;
   }
 
   .footer {
-    align-items: stretch;
-  }
-
-  .footerActions {
-    width: 100%;
-    flex-direction: column;
-  }
-
-  .interestLink,
-  .actionButton {
-    width: 100%;
-  }
-
-  .title {
-    font-size: 3rem;
-  }
-
-  .description,
-  .title {
-    text-align: start;
-    width: 100%;
-  }
-
-  .titleWrapper {
-    justify-content: flex-start;
-  }
-
-  .badges {
-    justify-content: flex-start;
-    gap: 10px;
+    padding-bottom: max(.85rem, env(safe-area-inset-bottom));
   }
 }

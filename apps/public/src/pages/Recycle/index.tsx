@@ -89,7 +89,7 @@ function createSearchOptions(points: RecyclePoint[]): ComboboxOption[] {
       options.set(neighborhoodKey, {
         value: neighborhoodKey,
         label: point.neighborhood,
-        description: `Bairro · ${point.zone}`,
+        description: ["Bairro", point.zone],
         keywords: [point.zone],
       });
     }
@@ -100,7 +100,7 @@ function createSearchOptions(points: RecyclePoint[]): ComboboxOption[] {
         options.set(nameKey, {
           value: nameKey,
           label: point.name,
-          description: `Ponto de coleta · ${point.neighborhood}`,
+          description: ["Ponto de coleta", point.neighborhood],
           keywords: [point.neighborhood, point.zone],
         });
       }

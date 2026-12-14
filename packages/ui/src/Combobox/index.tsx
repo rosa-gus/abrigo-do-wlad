@@ -3,13 +3,14 @@ import { Check } from "lucide-react";
 
 import { ScrollArea } from "../ScrollArea";
 import { SearchField, type SearchFieldProps } from "../SearchField";
+import { Separator } from "../Separator";
 import { cn } from "../utils";
 import styles from "./Combobox.module.css";
 
 export interface ComboboxOption {
   value: string;
   label: string;
-  description?: string;
+  description?: string | readonly [string, ...string[]];
   keywords?: string[];
   disabled?: boolean;
 }
@@ -55,6 +56,7 @@ function defaultFilterOption(option: ComboboxOption, query: string) {
 
   return normalize(
     [option.label, option.description, option.value, ...(option.keywords ?? [])]
+      .flat()
       .filter(Boolean)
       .join(" "),
   ).includes(normalizedQuery);
@@ -289,7 +291,16 @@ export const Combobox = React.forwardRef<HTMLInputElement, ComboboxProps>(
                           <span className={styles.optionLabel}>{option.label}</span>
                           {option.description && (
                             <span className={styles.optionDescription}>
-                              {option.description}
+                              {typeof option.description === "string"
+                                ? option.description
+                                : option.description.map((part, partIndex) => (
+                                    <React.Fragment key={partIndex}>
+                                      {partIndex > 0 && (
+                                        <>{" "}<Separator orientation="vertical" />{" "}</>
+                                      )}
+                                      {part}
+                                    </React.Fragment>
+                                  ))}
                             </span>
                           )}
                         </span>
