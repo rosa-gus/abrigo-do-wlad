@@ -1,53 +1,181 @@
-.badgeContainer {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
+.dogCard {
+  position: relative;
+  min-width: 0;
 }
 
-.badgeContent {
-  justify-content: start;
-  align-items: center;
-  background-color: var(--glass-secondary);
-  color: var(--text-on-image);
+.dogCard:hover,
+.dogCard:focus-within {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-lg);
 }
 
-.dogTitle {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  font-size: 1.125rem;
-  font-weight: 600;
-  line-height: 1.2;
+.portrait {
+  display: grid;
+  flex: none;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  place-items: center;
+  border-radius: var(--radius);
+  background-color: var(--surface-water);
+  color: var(--text-muted);
 }
 
-.dogName {
-  font-family: var(--font-dog-voice);
-  font-size: 1.4em;
-  font-weight: 600;
-  line-height: 1.72;
-}
-
-.cardContainer {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  color: var(--text-on-image);
-  justify-content: flex-end;
+.portrait img {
+  width: 100%;
   height: 100%;
+  min-height: 0;
+  object-fit: cover;
 }
 
-/* --- Loading Overlay --- */
-.loadingOverlay {
+.dogCard .dogTitle {
+  --name-overlap: 1.9rem;
+  --name-inset: 1.55rem;
+  --name-flare: .9rem;
+
+  position: relative;
+  align-self: flex-start;
+  max-width: calc(100% - var(--name-inset) - var(--name-flare));
+  margin: calc(-1 * var(--name-overlap)) 0 0 var(--name-inset);
+  padding: .4rem .9rem .48rem .5rem;
+  border-radius: 1rem 1rem 0 0;
+  background-color: var(--surface-card);
+  color: var(--text-primary);
+  font: 400 clamp(1.4rem, 2vw, 1.65rem)/1.45 var(--font-dog-voice);
+  overflow-wrap: anywhere;
+}
+
+.greeting {
+  display: block;
+  margin-bottom: .1rem;
+  color: var(--text-secondary);
+  font: 500 .75rem/1.2 var(--font-sans);
+}
+
+@supports (clip-path: shape(from 0 0, line to 100% 100%, close)) {
+  .portrait {
+    border-bottom-left-radius: 0;
+  }
+
+  .dogCard .dogTitle {
+    isolation: isolate;
+    background-color: transparent;
+  }
+
+  .dogTitle::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0 calc(-1 * var(--name-flare)) 0 calc(-1 * var(--name-inset));
+    background-color: var(--surface-card);
+    clip-path: shape(
+      from 0 100%,
+      line to 0 var(--name-overlap),
+      curve to var(--name-inset) 1.08rem with .78rem var(--name-overlap) / var(--name-inset) 1.6rem,
+      curve to 2.58rem 0 with var(--name-inset) .47rem / 1.99rem 0,
+      line to calc(100% - 1.93rem) 0,
+      curve to calc(100% - var(--name-flare)) 1.08rem with calc(100% - 1.34rem) 0 / calc(100% - var(--name-flare)) .47rem,
+      curve to 100% var(--name-overlap) with calc(100% - var(--name-flare)) 1.6rem / calc(100% - .5rem) var(--name-overlap),
+      line to 100% 100%,
+      close
+    );
+    content: "";
+    pointer-events: none;
+  }
+}
+
+.details {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: .525rem 1rem .52rem;
+}
+
+.facts,
+.health {
+  display: flex;
+  align-items: center;
+  color: var(--text-secondary);
+  font-size: .875rem;
+  font-weight: 500;
+}
+
+.facts {
+  flex-wrap: wrap;
+  gap: .65rem;
+}
+
+.health {
+  gap: .48rem;
+  margin-top: .38rem;
+  overflow-wrap: anywhere;
+}
+
+.health svg {
+  flex: none;
+}
+
+.temperament {
+  margin: .7rem 0 .85rem;
+  color: var(--text-secondary);
+  font-size: .9375rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.cardAction {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-top: auto;
+  color: var(--primary);
+  font: 600 .9rem/1.35 var(--font-sans);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.cardAction::after {
   position: absolute;
   inset: 0;
+  border-radius: var(--radius-lg);
+  content: "";
+}
+
+.cardAction:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.cardAction:focus-visible::after {
+  outline: 2px solid var(--primary);
+  outline-offset: -3px;
+}
+
+.arrow {
+  display: grid;
+  flex: 0 0 2.15rem;
+  height: 2.15rem;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--text-secondary);
+  transition: var(--transition);
+}
+
+.cardAction:hover:not(:disabled) .arrow,
+.cardAction:focus-visible .arrow {
+  background-color: var(--surface-water);
+  color: var(--primary);
+}
+
+.loadingOverlay {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  place-items: center;
   background-color: var(--overlay-dark);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 20;
-  border-radius: var(--radius);
   color: var(--text-on-image);
-  transition: opacity 0.2s ease-in-out;
+  cursor: wait;
 }
 
 .spinner {
@@ -55,64 +183,12 @@
 }
 
 @keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.dogCard.dogCard:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--shadow-md);
-}
-
-.cardAction.cardAction:hover {
-  transform: none;
-}
-
-.photo.photo {
-  min-height: 32rem;
-}
-
-/* Share the photo area between the introduction and the bottom metadata. */
-.photoContent.photoContent {
-  min-height: 0;
-}
-
-.dogCard.dogCard .photo::before,
-.dogCard.dogCard:hover .photo::before {
-  background: linear-gradient(
-    180deg,
-    rgb(0 0 0 / 65%) 0%,
-    rgb(0 0 0 / 50%) 17%,
-    transparent 32%,
-    transparent 73%,
-    rgb(0 0 0 / 50%) 100%
-  );
-}
-
-.dogCard .footer {
-  display: grid;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-}
-
-.temperament {
-  display: -webkit-box;
-  margin: 0;
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: 0.9375rem;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  to { transform: rotate(360deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dogCard.dogCard:hover {
+  .dogCard:hover,
+  .dogCard:focus-within {
     transform: none;
   }
 }

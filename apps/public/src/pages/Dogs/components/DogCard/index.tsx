@@ -1,14 +1,6 @@
-import * as Lucide from "lucide-react";
-import {
-  Card,
-  CardBody,
-  CardButton,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@jaci/ui/Card";
-import { Badge } from "@jaci/ui/Badge";
+import { BriefcaseMedical, ChevronRight, LoaderCircle, PawPrint } from "lucide-react";
+import { Card, CardTitle } from "@jaci/ui/Card";
+import { Separator } from "@jaci/ui/Separator";
 import { getOptimizedImageUrl } from "@abrigo/media/cloudinary";
 import { analytics } from "@/utils/analytics";
 import { type Dog } from "@/types/dogs";
@@ -21,11 +13,9 @@ interface DogCardProps {
 }
 
 export function DogCard({ data, onClick, isLoading }: DogCardProps) {
-  const dogImage = data.fotos?.[0] ?? null;
-
-  const dogImageUrl = getOptimizedImageUrl(dogImage, {
-    width: 200,
-    height: 350,
+  const dogImageUrl = getOptimizedImageUrl(data.fotos[0], {
+    width: 640,
+    height: 800,
     quality: 75,
     crop: "fill",
     gravity: "auto",
@@ -37,81 +27,52 @@ export function DogCard({ data, onClick, isLoading }: DogCardProps) {
   };
 
   return (
-    <Card
-      variant="image"
-      className={styles.dogCard}
-      interactive
-      // disable click if loading
-      onClick={isLoading ? undefined : handleClick}
-      style={{
-        cursor: isLoading ? "wait" : "pointer",
-        position: "relative",
-      }}
-    >
+    <Card size="sm" className={styles.dogCard} aria-busy={isLoading}>
       {isLoading && (
         <div className={styles.loadingOverlay}>
-          <Lucide.LoaderCircle className={styles.spinner} size={48} />
+          <LoaderCircle className={styles.spinner} size={48} aria-hidden="true" />
         </div>
       )}
 
-      <CardBody imageSrc={dogImageUrl} className={styles.photo}>
-        <CardHeader>
-          <CardTitle className={styles.dogTitle}>
-            <span>Oi, eu sou </span>
-            <span className={styles.dogName}>{data.nome}!</span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className={styles.photoContent}>
-          <div className={styles.cardContainer}>
-            <div className={styles.badgeContainer}>
-              <Badge
-                size="sm"
-                blur={true}
-                leftIcon={
-                  data.sexo === "Macho" ? (
-                    <Lucide.Mars size={14} />
-                  ) : (
-                    <Lucide.Venus size={14} />
-                  )
-                }
-                variant="outline"
-                className={styles.badgeContent}
-              >
-                {data.sexo === "Macho" ? "Macho" : "Fêmea"}
-              </Badge>
+      <div className={styles.portrait}>
+        {dogImageUrl ? (
+          <img src={dogImageUrl} alt="" loading="lazy" decoding="async" />
+        ) : (
+          <PawPrint size={48} aria-hidden="true" />
+        )}
+      </div>
 
-              <Badge
-                size="sm"
-                blur={true}
-                leftIcon={<Lucide.Calendar size={14} />}
-                variant="outline"
-                className={styles.badgeContent}
-              >
-                {data.idade}
-              </Badge>
+      <CardTitle className={styles.dogTitle}>
+        <span className={styles.greeting} aria-hidden="true">Oi, eu sou</span>
+        {data.nome}
+      </CardTitle>
 
-              <Badge
-                size="sm"
-                blur={true}
-                leftIcon={<Lucide.BriefcaseMedical size={14} />}
-                variant="outline"
-                className={styles.badgeContent}
-              >
-                {data.status}
-              </Badge>
-            </div>
-          </div>
-        </CardContent>
-      </CardBody>
-      <CardFooter className={styles.footer}>
+      <div className={styles.details}>
+        <p className={styles.facts}>
+          <span>{data.sexo}</span>
+          <Separator orientation="vertical" />
+          <span>{data.idade}</span>
+        </p>
+        <p className={styles.health}>
+          <BriefcaseMedical size={16} aria-hidden="true" />
+          <span>{data.status}</span>
+        </p>
         {data.temperamento && (
           <p className={styles.temperament}>{data.temperamento}</p>
         )}
-        <CardButton className={styles.cardAction}>
-          Conheça {data.nome}
-          <Lucide.ChevronRight aria-hidden="true" />
-        </CardButton>
-      </CardFooter>
+        <button
+          className={styles.cardAction}
+          type="button"
+          aria-haspopup="dialog"
+          onClick={handleClick}
+          disabled={isLoading}
+        >
+          <span>Conheça {data.nome}</span>
+          <span className={styles.arrow} aria-hidden="true">
+            <ChevronRight size={20} />
+          </span>
+        </button>
+      </div>
     </Card>
   );
 }

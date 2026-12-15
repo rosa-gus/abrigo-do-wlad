@@ -90,7 +90,8 @@
 
 .ScrollShadowTop {
   top: 0;
-  background: linear-gradient(to bottom, var(--scroll-shadow), transparent);
+  height: var(--scroll-shadow-top-height, 24px);
+  background: var(--scroll-shadow-top-background, linear-gradient(to bottom, var(--scroll-shadow), transparent));
 }
 
 .ScrollShadowBottom {

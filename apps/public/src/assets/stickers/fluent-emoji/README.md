@@ -16,6 +16,5 @@ Ilustrações **Fluent Emoji**, criadas pela **Microsoft Corporation**, sob a
 | `leaves.svg` | `Herb/Color/herb_color.svg` |
 | `recycling-symbol.svg` | `Recycling symbol/Color/recycling_symbol_color.svg` |
 | `book.svg` | `Open book/Color/open_book_color.svg` |
-| `folder.svg` | `File folder/Color/file_folder_color.svg` |
 | `stars.svg` | `Sparkles/Color/sparkles_color.svg` |
 

@@ -13,8 +13,6 @@ import { Skeleton } from "@jaci/ui/Skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@jaci/ui/ToggleGroup";
 import * as Lucide from "lucide-react";
 
-import recyclingSticker from "@/assets/stickers/fluent-emoji/recycling-symbol.svg";
-
 import Banner from "@/components/Banner";
 import { PageFeedback } from "@/components/PageFeedback";
 import { analytics } from "@/utils/analytics";
@@ -89,7 +87,7 @@ function createSearchOptions(points: RecyclePoint[]): ComboboxOption[] {
       options.set(neighborhoodKey, {
         value: neighborhoodKey,
         label: point.neighborhood,
-        description: `Bairro · ${point.zone}`,
+        description: ["Bairro", point.zone],
         keywords: [point.zone],
       });
     }
@@ -100,7 +98,7 @@ function createSearchOptions(points: RecyclePoint[]): ComboboxOption[] {
         options.set(nameKey, {
           value: nameKey,
           label: point.name,
-          description: `Ponto de coleta · ${point.neighborhood}`,
+          description: ["Ponto de coleta", point.neighborhood],
           keywords: [point.neighborhood, point.zone],
         });
       }
@@ -222,7 +220,7 @@ export default function Recycle() {
   return (
     <>
       <Banner
-        image={heroImage as string}
+        image={heroImage}
         title="Sua tampinha vale vidas"
         description="Transformamos tampinhas em ração e medicamentos para os cães do abrigo. Encontre um ponto de coleta e participe."
       />
@@ -230,13 +228,6 @@ export default function Recycle() {
       <div className={styles.mainContainer}>
         <section className="container">
           <div className={styles.recycleTextContainer}>
-            <img
-              className={styles.introSticker}
-              src={recyclingSticker}
-              alt=""
-              width={64}
-              height={64}
-            />
             <h2 className="section-title">O que doar?</h2>
             <p>
               Aceitamos qualquer tampinha de{" "}

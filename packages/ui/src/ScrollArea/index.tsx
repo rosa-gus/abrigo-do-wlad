@@ -79,6 +79,7 @@ export const ScrollArea = React.forwardRef<
           showScrollbar ? "" : styles.ScrollAreaWithoutScrollbar
         } ${className || ""}`}
         {...props}
+        data-can-scroll-forward={showScrollShadows && shadowState.end ? "" : undefined}
       >
         <ScrollAreaPrimitive.Viewport
           ref={viewportRef}

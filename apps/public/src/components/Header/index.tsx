@@ -13,22 +13,27 @@ import { analytics } from "@/utils/analytics";
 import PixModal from "@/components/PixModal";
 import styles from "./Header.module.css";
 
+const BANNER_HEADER_TRAVEL = 8;
+
 export function Header() {
   const [isScrolled, setIsScrolled] = useState<boolean>(false);
   const [menuOpen, setMenuOpen] = useState<boolean>(false);
   const [logoError, setLogoError] = useState<boolean>(false);
   const location = useLocation();
+  const hasBanner = ["/sobre", "/tampinhas", "/politica-de-privacidade"].includes(location.pathname)
+    || location.pathname === "/caes"
+    || location.pathname.startsWith("/caes/");
 
-  // scroll detect
   useEffect(() => {
+    const threshold = hasBanner ? BANNER_HEADER_TRAVEL : 40;
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 40);
+      setIsScrolled(window.scrollY > threshold);
     };
 
     handleScroll();
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+  }, [hasBanner]);
 
   const toggleMenu = () => {
     setMenuOpen(!menuOpen);
@@ -44,16 +49,13 @@ export function Header() {
       : styles.navLink;
   };
 
-  const hasBanner = ["/sobre", "/tampinhas", "/politica-de-privacidade"].includes(location.pathname)
-    || location.pathname === "/caes"
-    || location.pathname.startsWith("/caes/");
   const headerClasses = [
     styles.headerContainer,
-    hasBanner && !isScrolled ? styles.headerFramed : "",
+    hasBanner ? styles.bannerHeader : "",
     isScrolled && !menuOpen ? styles.headerScrolled : "",
   ].filter(Boolean).join(" ");
 
-  return (
+  const header = (
     <header className={headerClasses}>
       <div className={styles.logo}>
         <NavLink to="/" onClick={closeMenu}>
@@ -146,5 +148,15 @@ export function Header() {
         </button>
       </div>
     </header>
+  );
+
+  return (
+    <div
+      className={styles.headerSlot}
+      data-banner-route={hasBanner || undefined}
+      style={hasBanner ? { top: -BANNER_HEADER_TRAVEL } : undefined}
+    >
+      {header}
+    </div>
   );
 }

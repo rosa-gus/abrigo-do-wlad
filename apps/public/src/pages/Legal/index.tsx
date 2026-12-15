@@ -2,7 +2,6 @@ import { useEffect, useState, useRef } from "react";
 import * as Lucide from "lucide-react";
 import * as CardComponent from "@jaci/ui/Card";
 import { ContactLink } from "@/components/common/ContactLink";
-import folderSticker from "@/assets/stickers/fluent-emoji/folder.svg";
 
 import Banner from "../../components/Banner";
 import { ScrollIndicators } from "@/components/ScrollIndicators";
@@ -68,11 +67,7 @@ export default function PrivacyPolicy() {
         sectionCount={data.sections.length}
         labels={data.sections.map((s) => s.title)}
       />
-      <Banner
-        image={heroImage as string}
-        title={data.title}
-        description={data.description}
-      />
+      <Banner image={heroImage} title={data.title} description={data.description} />
       <div className="container">
         <div className={styles.privacyContainer}>
           <div className={styles.privacyText}>
@@ -81,17 +76,8 @@ export default function PrivacyPolicy() {
             </p>
 
             <div ref={containerRef} className={styles.privacySections}>
-              {data.sections.map((section, index) => (
+              {data.sections.map((section) => (
                 <div key={section.id}>
-                  {index === 0 && (
-                    <img
-                      className={styles.introSticker}
-                      src={folderSticker}
-                      alt=""
-                      width={64}
-                      height={64}
-                    />
-                  )}
                   <h2 className="section-title">{section.title}</h2>
 
                   {section.type === "card" ? (

@@ -1,6 +1,6 @@
 .overlay {
   z-index: 9998;
-  background-color: var(--overlay-dark);
+  background-color: var(--dialog-overlay);
   position: fixed;
   inset: 0;
 }

@@ -10,9 +10,9 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@jaci/ui/Dialog";
-import { Badge } from "@jaci/ui/Badge";
+import { Separator } from "@jaci/ui/Separator";
 import { ExternalLink } from "@/components/common/ExternalLink";
-import * as CardComponent from "@jaci/ui/Card";
+import { Card, CardBody, CardContent, CardIcon, CardTitle } from "@jaci/ui/Card";
 import { Carousel } from "@jaci/ui/Carousel";
 import { CarouselNavigation } from "@jaci/ui/CarouselNavigation";
 import { ScrollArea } from "@jaci/ui/ScrollArea";
@@ -106,242 +106,151 @@ export function DogModal({ dog: parentDog, isOpen, onClose }: ModalProps) {
     }
   };
 
+  const gallery = (
+    <div className={styles.gallery}>
+      {photos.length ? (
+        <Carousel
+          key={dog.id}
+          render={api => hasMultipleImages && (
+            <div className={styles.carouselButtons}>
+              <CarouselNavigation
+                api={api}
+                size={isDesktop ? "md" : "sm"}
+                showDots={isDesktop}
+                itemLabels={photos.map(
+                  (_, index) => `foto ${index + 1} de ${dog.nome}`,
+                )}
+                previousLabel="Ver foto anterior"
+                nextLabel="Ver próxima foto"
+                dotsLabel={`Escolher foto de ${dog.nome}`}
+                aria-label={`Navegação das fotos de ${dog.nome}`}
+              />
+            </div>
+          )}
+        >
+          {optimizedPhotos.map((photo, index) => (
+            <img
+              key={index}
+              src={photo}
+              alt={`${dog.nome} - foto ${index + 1}`}
+              className={styles.carouselImage}
+              loading={index === 0 ? "eager" : "lazy"}
+              decoding="async"
+              onLoad={() => {
+                const nextPhoto = optimizedPhotos[index + 1];
+                if (nextPhoto) {
+                  void preloadDogImages([nextPhoto]).catch(() => undefined);
+                }
+              }}
+            />
+          ))}
+        </Carousel>
+      ) : (
+        <Lucide.PawPrint size={48} aria-hidden="true" />
+      )}
+    </div>
+  );
+
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
       <DialogContent size="fullscreen-mobile" className={styles.modalContent}>
-        <div
-          style={{
-            position: "absolute",
-            width: 1,
-            height: 1,
-            padding: 0,
-            margin: -1,
-            overflow: "hidden",
-            clip: "rect(0, 0, 0, 0)",
-            whiteSpace: "nowrap",
-            border: 0,
-          }}
-        >
-          <DialogTitle>{dog.nome}</DialogTitle>
-          <DialogDescription>
-            Detalhes do cachorro {dog.nome}, {dog.idade}, {dog.sexo}.
-          </DialogDescription>
+        <DialogDescription className={styles.visuallyHidden}>
+          Detalhes do cachorro {dog.nome}, {dog.idade}, {dog.sexo}.
+        </DialogDescription>
+        <div className={styles.profileActions}>
+          <Button
+            type="button"
+            variant="ghost"
+            shape="circle"
+            onClick={() => void handleShare()}
+            disabled={isSharing}
+            aria-label={isSharing ? "Compartilhando" : "Compartilhar"}
+            title="Compartilhar"
+          >
+            <Lucide.Share2 size={18} aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            shape="circle"
+            onClick={handleClose}
+            aria-label={`Fechar detalhes de ${dog.nome}`}
+          >
+            <Lucide.X size={20} aria-hidden="true" />
+          </Button>
         </div>
 
-        <ScrollArea className={styles.modalScrollArea} showScrollShadows>
-          <div className={styles.contentGrid}>
-            {/* --- CARROSSEL DE IMAGENS --- */}
-            <div className={styles.carouselContainer}>
-              <Carousel
-                render={api => (
-                  <div className={styles.carouselButtons}>
-                    {!isDesktop && (
-                      <div>
-                        <Button
-                          variant="outline"
-                          className={styles.mobileCloseButton}
-                          onClick={handleClose}
-                          size="icon"
-                          aria-label={`Fechar detalhes de ${dog.nome}`}
-                        >
-                          <Lucide.X size={20} aria-hidden="true" />
-                        </Button>
-                      </div>
-                    )}
-                    {hasMultipleImages && (
-                      <CarouselNavigation
-                        api={api}
-                        size={isDesktop ? "md" : "sm"}
-                        showDots={isDesktop}
-                        itemLabels={photos.map(
-                          (_, index) => `foto ${index + 1} de ${dog.nome}`,
-                        )}
-                        previousLabel="Ver foto anterior"
-                        nextLabel="Ver próxima foto"
-                        dotsLabel={`Escolher foto de ${dog.nome}`}
-                        aria-label={`Navegação das fotos de ${dog.nome}`}
-                      />
-                    )}
-                  </div>
-                )}
-              >
-                {optimizedPhotos.map((photo, index) => (
-                  <img
-                    key={index}
-                    src={photo}
-                    alt={`${dog.nome} - foto ${index + 1}`}
-                    className={styles.carouselImage}
-                    loading={index === 0 ? "eager" : "lazy"}
-                    decoding="async"
-                    onLoad={() => {
-                      const nextPhoto = optimizedPhotos[index + 1];
-                      if (nextPhoto) {
-                        void preloadDogImages([nextPhoto]).catch(() => undefined);
-                      }
-                    }}
-                  />
-                ))}
-              </Carousel>
-            </div>
-            {/* --- DETALHES DO DOG --- */}
-            <div className={styles.details}>
-              <div className={styles.detailsHeader}>
-                <div className={styles.titleWrapper}>
-                  <h2 className={styles.title}>{dog.nome}</h2>
-                  {isDesktop && (
-                    <div className={styles.closeButton}>
-                      <Button variant="ghost" onClick={handleClose} size="icon">
-                        <Lucide.X size={22} />
-                      </Button>
-                    </div>
+        {isDesktop && gallery}
+
+        <div className={styles.details}>
+          <ScrollArea className={styles.modalScrollArea} showScrollShadows>
+            <div className={styles.scrollContent} role="region" aria-label="Perfil" tabIndex={0}>
+              {!isDesktop && gallery}
+
+              <div className={styles.profile}>
+                <header className={styles.profileHeader}>
+                  <span className={styles.greeting} aria-hidden="true">Oi, eu sou</span>
+                  <DialogTitle className={styles.title}>{dog.nome}</DialogTitle>
+
+                  <p className={styles.facts}>
+                    <span>{dog.sexo}</span>
+                    <Separator orientation="vertical" />
+                    <span>{dog.idade}</span>
+                  </p>
+                  {dog.cor && (
+                    <p className={styles.characteristic}>
+                      {CORES_MAP[dog.cor] || dog.cor}
+                    </p>
                   )}
-                </div>
+                  <p className={styles.health}>
+                    <Lucide.BriefcaseMedical size={16} aria-hidden="true" />
+                    <span>{dog.status}</span>
+                  </p>
+                  <p className={styles.shareFeedback} aria-live="polite">
+                    {shareFeedback === "copied" && "Link copiado!"}
+                    {shareFeedback === "error" &&
+                      "Não foi possível compartilhar. Tente novamente."}
+                  </p>
+                </header>
 
-                <div className={styles.badges}>
-                  <Badge
-                    variant="secondary"
-                    leftIcon={<Lucide.Calendar size={14} />}
-                  >
-                    {dog.idade}
-                  </Badge>
+                {dog.temperamento && (
+                  <Card variant="callout" tone="info" size="sm" layout="inline" className={styles.temperament}>
+                    <CardBody>
+                      <CardIcon><Lucide.PawPrint size={24} aria-hidden="true" /></CardIcon>
+                      <CardTitle>Temperamento</CardTitle>
+                      <CardContent><p>{dog.temperamento}</p></CardContent>
+                    </CardBody>
+                  </Card>
+                )}
 
-                  <Badge
-                    variant="secondary"
-                    leftIcon={
-                      dog.sexo === "Macho" ? (
-                        <Lucide.Mars size={14} />
-                      ) : (
-                        <Lucide.Venus size={14} />
-                      )
-                    }
-                  >
-                    {dog.sexo}
-                  </Badge>
-                </div>
+                {dog.descricaoCompleta && (
+                  <section className={styles.story}>
+                    <h3>Minha história</h3>
+                    <p>{dog.descricaoCompleta}</p>
+                  </section>
+                )}
 
                 {dog.instaLink && (
-                  <ExternalLink
-                    href={dog.instaLink as string}
-                    style={{ textDecoration: "none" }}
-                  >
-                    <div className={styles.instagramPill}>
-                      <Lucide.Instagram size={18} />
-                      <span>Conhecer no Instagram</span>
-                    </div>
+                  <ExternalLink href={dog.instaLink} className={styles.instagramLink}>
+                    <Lucide.Instagram size={16} aria-hidden="true" />
+                    Veja mais {dog.sexo === "Fêmea" ? "da" : "do"} {dog.nome} no Instagram
                   </ExternalLink>
                 )}
-
-                <p className={styles.description}>
-                  {dog.descricaoCompleta ||
-                    `O ${dog.nome} é um cãozinho incrível que está esperando por um lar.`}
-                </p>
-              </div>
-
-              <div className={styles.callouts}>
-                <CardComponent.Card
-                  variant="callout"
-                  tone="success"
-                  size="sm"
-                  layout="inline"
-                >
-                  <CardComponent.CardBody>
-                    <CardComponent.CardIcon>
-                      <Lucide.BriefcaseMedical size={24} />
-                    </CardComponent.CardIcon>
-                    <CardComponent.CardTitle>Saúde</CardComponent.CardTitle>
-                    <CardComponent.CardContent>
-                      <p>
-                        <strong>{dog.status}</strong>
-                      </p>
-                    </CardComponent.CardContent>
-                  </CardComponent.CardBody>
-                </CardComponent.Card>
-
-                <CardComponent.Card
-                  variant="callout"
-                  tone="info"
-                  size="sm"
-                  layout="inline"
-                >
-                  <CardComponent.CardBody>
-                    <CardComponent.CardIcon>
-                      <Lucide.PawPrint size={24} />
-                    </CardComponent.CardIcon>
-                    <CardComponent.CardTitle>
-                      Temperamento
-                    </CardComponent.CardTitle>
-                    <CardComponent.CardContent>
-                      <p>
-                        Perfil{" "}
-                        <strong>
-                          {dog.temperamento
-                            ?.trimEnd()
-                            .replace(/\.+$/u, "")
-                            .toLowerCase()}
-                        </strong>.
-                        Ideal para lares com o mesmo ritmo.
-                      </p>
-                    </CardComponent.CardContent>
-                  </CardComponent.CardBody>
-                </CardComponent.Card>
-
-                <CardComponent.Card variant="callout" size="sm" layout="inline">
-                  <CardComponent.CardBody>
-                    <CardComponent.CardIcon>
-                      <Lucide.Palette size={24} />
-                    </CardComponent.CardIcon>
-                    <CardComponent.CardTitle>
-                      Característica
-                    </CardComponent.CardTitle>
-                    <CardComponent.CardContent>
-                      <p>
-                        <strong>{CORES_MAP[dog.cor] || dog.cor}</strong>
-                      </p>
-                    </CardComponent.CardContent>
-                  </CardComponent.CardBody>
-                </CardComponent.Card>
-              </div>
-
-              <div className={styles.footer}>
-                <div className={styles.footerActions}>
-                  <Button
-                    type="button"
-                    leftIcon={<Lucide.Share2 />}
-                    size={`${isDesktop ? "md" : "lg"}`}
-                    variant="outline"
-                    className={styles.actionButton}
-                    onClick={() => void handleShare()}
-                    disabled={isSharing}
-                  >
-                    {isSharing ? "Compartilhando..." : "Compartilhar"}
-                  </Button>
-
-                  <Link
-                    to={`/beta/formulario?pet=${encodeURIComponent(dog.nome)}`}
-                    className={styles.interestLink}
-                  >
-                    <Button
-                      leftIcon={<Lucide.Heart />}
-                      size={`${isDesktop ? "md" : "lg"}`}
-                      variant="primary"
-                      className={styles.actionButton}
-                      onClick={() =>
-                        analytics.trackConversionIntent("adopt_form")
-                      }
-                    >
-                      Tenho Interesse
-                    </Button>
-                  </Link>
-                </div>
-                <p className={styles.shareFeedback} aria-live="polite">
-                  {shareFeedback === "copied" && "Link copiado!"}
-                  {shareFeedback === "error" &&
-                    "Não foi possível compartilhar. Tente novamente."}
-                </p>
               </div>
             </div>
-          </div>
-        </ScrollArea>
+          </ScrollArea>
+
+          <footer className={styles.footer}>
+            <Link
+              to={`/beta/formulario?pet=${encodeURIComponent(dog.nome)}`}
+              className={styles.interestLink}
+              onClick={() => analytics.trackConversionIntent("adopt_form")}
+            >
+              <Lucide.Heart className={styles.interestHeart} size={18} aria-hidden="true" />
+              Tenho interesse em adotar
+            </Link>
+          </footer>
+        </div>
       </DialogContent>
     </Dialog>
   );

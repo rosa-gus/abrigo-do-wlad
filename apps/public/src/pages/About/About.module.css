@@ -1,95 +1,158 @@
+.page + :global(#footer) {
+  margin-top: clamp(2rem, 5vw, 3.5rem);
+}
+
 .article {
-  width: 100%;
-  padding-block: clamp(2rem, 5vw, 4rem);
+  --section-gap: clamp(2rem, 5vw, 3.5rem);
+  --banner-frame-bottom-space: var(--section-gap);
+
   overflow-wrap: anywhere;
 }
 
-.chapter + .chapter {
-  margin-top: clamp(2.5rem, 5vw, 4rem);
-}
-
-.chapter > h2 {
-  margin: 0 0 1.25rem;
+.chapter h2,
+.projectCopy h3 {
   color: var(--text-primary);
-  font-size: clamp(1.5rem, 3vw, 2rem);
-  font-weight: 600;
+  font-size: clamp(1.375rem, 2.5vw, 1.875rem);
+  font-weight: 650;
   line-height: 1.25;
   letter-spacing: var(--tracking-heading);
   text-wrap: balance;
 }
 
-.chapter > p {
-  margin: 0 0 1.5rem;
+.opening {
+  display: grid;
+  gap: clamp(1rem, 2vw, 1.5rem);
+}
+
+.openingCopy {
+  padding: clamp(0.75rem, 2.5vw, 2rem);
+}
+
+.openingCopy h1 {
+  font-size: clamp(2rem, 4vw, 3rem);
+  line-height: 1.08;
+  letter-spacing: var(--tracking-display);
+  text-wrap: balance;
+}
+
+.description,
+.prose,
+.projectCopy {
   color: var(--text-secondary);
-  font-size: 1.05rem;
-  line-height: 1.9;
-  text-align: start;
+  line-height: 1.75;
 }
 
-.introSticker {
-  display: block;
-  width: 64px;
-  height: 64px;
-  margin-bottom: 1.25rem;
-  object-fit: contain;
+.description {
+  max-width: 44ch;
+  margin-top: 0.75rem;
 }
 
-.opening .lead {
-  margin: 0 0 1.5rem;
-  color: var(--text-primary);
-  font-size: clamp(1.125rem, 2vw, 1.25rem);
-  line-height: 1.8;
-}
-
-.highlight {
-  height: auto;
-  margin-block: 2rem;
-}
-
-.photograph {
-  margin: clamp(2rem, 5vw, 3rem) 0;
-}
-
-.photograph img {
-  display: block;
+.portrait img {
   width: 100%;
-  aspect-ratio: 3 / 2;
+  height: auto;
+  border-radius: var(--radius);
+}
+
+.portrait figcaption {
+  margin-top: 0.5rem;
+  padding-inline: 0.25rem;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.story {
+  display: grid;
+  gap: var(--section-gap);
+  width: calc(100% - 2rem);
+  max-width: 44rem;
+  margin-inline: auto;
+}
+
+.chapter {
+  display: grid;
+  gap: 1rem;
+}
+
+.prose {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 62ch;
+  font-size: 1.0625rem;
+}
+
+.milestones > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: clamp(0.75rem, 2vw, 1.25rem);
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--border);
+}
+
+.milestones time {
+  color: var(--primary);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.chapter .projectCard {
+  display: grid;
+  height: auto;
+  box-shadow: var(--shadow-sm);
+}
+
+.projectMedia {
+  position: relative;
+  aspect-ratio: 16 / 9;
+}
+
+.projectMedia img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
   border-radius: var(--radius);
 }
 
-.photograph figcaption {
-  margin-top: 0.75rem;
-  color: var(--text-muted);
-  font-size: 0.8125rem;
-  line-height: 1.6;
-  text-align: center;
+.projectCopy {
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  gap: 0.75rem;
+  max-width: 64ch;
+  padding: clamp(1rem, 3vw, 2rem);
 }
 
-.relatedLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  max-width: 100%;
-  color: var(--primary);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  line-height: 1.6;
-  text-decoration: underline;
-  text-decoration-color: var(--border);
-  text-underline-offset: 0.25em;
-  transition: color 180ms ease, text-decoration-color 180ms ease;
+.projectCopy h3 {
+  font-size: clamp(1.25rem, 2vw, 1.5rem);
 }
 
-.relatedLink:hover {
-  color: var(--primary-hover);
-  text-decoration-color: currentColor;
+.articleFooter .feedback {
+  margin-top: 0;
 }
 
-.relatedLink svg {
-  flex-shrink: 0;
-}
+@media (min-width: 769px) {
+  .story {
+    width: calc(100% - 4rem);
+  }
 
-.articleFooter {
-  margin-top: clamp(2.5rem, 5vw, 4rem);
+  .opening {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    align-items: center;
+  }
+
+  .portrait img {
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+  }
+
+  .projectCard:has(.projectMedia) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+
+  .projectMedia {
+    aspect-ratio: auto;
+    min-height: 15rem;
+  }
 }
