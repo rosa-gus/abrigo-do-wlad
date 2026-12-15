@@ -15,7 +15,7 @@ interface DogCardProps {
 export function DogCard({ data, onClick, isLoading }: DogCardProps) {
   const dogImageUrl = getOptimizedImageUrl(data.fotos[0], {
     width: 640,
-    height: 604,
+    height: 800,
     quality: 75,
     crop: "fill",
     gravity: "auto",

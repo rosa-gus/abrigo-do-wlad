@@ -12,7 +12,7 @@
 .portrait {
   display: grid;
   flex: none;
-  aspect-ratio: 1.06;
+  aspect-ratio: 4 / 5;
   overflow: hidden;
   place-items: center;
   border-radius: var(--radius);

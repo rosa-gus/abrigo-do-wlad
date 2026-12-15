@@ -140,6 +140,12 @@
   gap: .65rem;
 }
 
+.characteristic {
+  margin-top: .35rem;
+  color: var(--text-secondary);
+  font-size: .875rem;
+}
+
 .health {
   margin-top: .35rem;
 }
@@ -161,14 +167,6 @@
 .story p {
   color: var(--text-secondary);
   white-space: pre-line;
-}
-
-.story .characteristic {
-  font-size: .875rem;
-}
-
-.story p + .characteristic {
-  margin-top: .75rem;
 }
 
 .profile .instagramLink {
@@ -202,8 +200,12 @@
 .footer {
   flex: none;
   padding: .85rem var(--profile-padding);
-  border-top: 1px solid var(--border-light);
+  border-top: 1px solid transparent;
   background-color: var(--surface-card);
+}
+
+.modalScrollArea[data-can-scroll-forward] + .footer {
+  border-top-color: var(--border-light);
 }
 
 .interestLink {

@@ -197,6 +197,11 @@ export function DogModal({ dog: parentDog, isOpen, onClose }: ModalProps) {
                     <Separator orientation="vertical" />
                     <span>{dog.idade}</span>
                   </p>
+                  {dog.cor && (
+                    <p className={styles.characteristic}>
+                      {CORES_MAP[dog.cor] || dog.cor}
+                    </p>
+                  )}
                   <p className={styles.health}>
                     <Lucide.BriefcaseMedical size={16} aria-hidden="true" />
                     <span>{dog.status}</span>
@@ -218,26 +223,17 @@ export function DogModal({ dog: parentDog, isOpen, onClose }: ModalProps) {
                   </Card>
                 )}
 
-                {(dog.descricaoCompleta || dog.cor) && (
+                {dog.descricaoCompleta && (
                   <section className={styles.story}>
-                    {dog.descricaoCompleta && (
-                      <>
-                        <h3>Minha história</h3>
-                        <p>{dog.descricaoCompleta}</p>
-                      </>
-                    )}
-                    {dog.cor && (
-                      <p className={styles.characteristic}>
-                        {CORES_MAP[dog.cor] || dog.cor}
-                      </p>
-                    )}
+                    <h3>Minha história</h3>
+                    <p>{dog.descricaoCompleta}</p>
                   </section>
                 )}
 
                 {dog.instaLink && (
                   <ExternalLink href={dog.instaLink} className={styles.instagramLink}>
                     <Lucide.Instagram size={16} aria-hidden="true" />
-                    Ver no Instagram
+                    Veja mais {dog.sexo === "Fêmea" ? "da" : "do"} {dog.nome} no Instagram
                   </ExternalLink>
                 )}
               </div>
