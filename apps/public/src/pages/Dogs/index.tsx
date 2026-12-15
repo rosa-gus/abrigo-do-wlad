@@ -387,10 +387,10 @@ export default function Dogs() {
   return (
     <main>
       <Banner
-        image={heroImage as string}
+        image={heroImage}
         title="Nossos doguinhos"
-        leading={<LocationBadge onImage />}
         description="Conheça os cães que esperam por um lar. Explore seus perfis e descubra quem pode fazer parte da sua família."
+        introAside={<LocationBadge />}
       />
 
       <div className="container">

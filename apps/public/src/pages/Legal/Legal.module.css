@@ -3,7 +3,7 @@
   grid-template-columns: 1fr;
   gap: 2rem;
   align-items: start;
-  padding: 2rem 0;
+  padding-bottom: 2rem;
 }
 
 .privacyText {
@@ -91,16 +91,4 @@
 
 .error {
   color: var(--error);
-}
-
-.introSticker {
-  display: block;
-  width: 64px;
-  height: 64px;
-  margin-bottom: 1.25rem;
-  object-fit: contain;
-}
-
-.privacyText .introSticker + h2 {
-  margin-top: 0;
 }

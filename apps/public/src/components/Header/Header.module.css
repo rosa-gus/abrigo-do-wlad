@@ -1,4 +1,8 @@
 /* --- Layout & Container --- */
+.headerSlot {
+  display: contents;
+}
+
 .headerContainer {
   backdrop-filter: var(--blur);
   -webkit-backdrop-filter: var(--blur);
@@ -32,7 +36,16 @@
 }
 
 @media (min-width: 769px) {
-  .headerFramed {
+  /* Keep the banner's top margin from collapsing through the sticky slot. */
+  .headerSlot[data-banner-route] {
+    position: sticky;
+    display: block;
+    height: 1px;
+    margin-bottom: -1px;
+    z-index: 1000;
+  }
+
+  .bannerHeader {
     position: absolute;
     top: calc(1rem + 1px);
     width: min(calc(100% - 4rem - 2px), 1198px);
@@ -42,10 +55,16 @@
     box-shadow: none;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    transition: border-color 200ms ease, border-radius 200ms ease, box-shadow 200ms ease;
   }
 
-  .headerFramed .logoLight,
-  .headerFramed .logoDark {
+  .bannerHeader.headerScrolled {
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .bannerHeader .logo .logoLight,
+  .bannerHeader .logo .logoDark {
     height: 56px;
   }
 }
@@ -161,25 +180,31 @@
 
 /* --- Mobile / Responsive --- */
 @media (min-width: 769px) and (max-width: 1024px) {
-  .headerFramed {
+  .bannerHeader {
     padding-inline: 1rem;
   }
 
-  .headerFramed .navMenu {
+  .bannerHeader .navMenu {
     gap: 0.5rem;
     margin-right: 1rem;
   }
 
-  .headerFramed .navLink {
+  .bannerHeader .navLink {
     padding-inline: 6px;
     font-size: 0.875rem;
     white-space: nowrap;
   }
 
-  .headerFramed .mainBtn {
+  .bannerHeader .mainBtn {
     padding-inline: 0.875rem;
     font-size: 0.875rem;
     white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bannerHeader {
+    transition: none;
   }
 }
 
