@@ -1,7 +1,7 @@
 import { useHref, useLinkClickHandler } from "react-router";
-import { ArrowRight, Quote } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { ButtonLink } from "@jaci/ui/Button";
-import { Card, CardBody, CardContent, CardIcon, CardTitle } from "@jaci/ui/Card";
+import { Card } from "@jaci/ui/Card";
 
 import { BannerFrame } from "@/components/Banner";
 import { PageFeedback } from "@/components/PageFeedback";
@@ -37,23 +37,16 @@ export default function About() {
   const handleProjectClick = useLinkClickHandler(projectPath);
 
   return (
-    <main>
+    <main className={styles.page}>
       <article className={styles.article} aria-labelledby="about-title">
-        <section aria-labelledby="history-origin-title">
-          <BannerFrame>
-            <header className={styles.opening}>
+        <header>
+          <BannerFrame framedOnMobile>
+            <div className={styles.opening}>
               <div className={styles.openingCopy}>
-                <h1 id="about-title">Como nasceu o Abrigo do Wlad</h1>
+                <h1 id="about-title">A história do Abrigo do Wlad</h1>
                 <p className={styles.description}>
-                  Conheça a história do abrigo e das pessoas que dedicam sua vida
-                  ao cuidado de cães resgatados.
-                </p>
-
-                <h2 id="history-origin-title">Como tudo começou</h2>
-                <p className={styles.lead}>
-                  Em <time dateTime="2012">2012</time>, Wladimir Cruz deixou um
-                  emprego fixo e bem remunerado para seguir o exemplo de seu pai,
-                  Sr. Bene, que sempre ajudou pessoas e, especialmente, animais.
+                  Em <time dateTime="2012">2012</time>, o quintal da família de
+                  Wladimir Cruz, no Morumbi, virou abrigo para cães resgatados.
                 </p>
               </div>
 
@@ -67,119 +60,108 @@ export default function About() {
                 />
                 <figcaption>Wladimir Cruz com cães do Abrigo do Wlad.</figcaption>
               </figure>
-            </header>
+            </div>
           </BannerFrame>
+        </header>
 
-          <div className={styles.reading}>
-            <Card
-              variant="callout"
-              tone="info"
-              size="sm"
-              layout="inline"
-              className={styles.highlight}
-            >
-              <CardBody>
-                <CardIcon>
-                  <Quote aria-hidden="true" />
-                </CardIcon>
-                <CardTitle>Sobre Sr. Bene</CardTitle>
-                <CardContent>
-                  <p>Bastava encontrar um cão perdido para acolhê-lo em casa.</p>
-                </CardContent>
-              </CardBody>
-            </Card>
+        <div className={styles.story}>
+          <section className={styles.chapter} aria-labelledby="history-origin-title">
+            <h2 id="history-origin-title">O quintal onde tudo começou</h2>
             <div className={styles.prose}>
               <p>
-                Com o tempo, Sr. Bene passou a apoiar outros protetores, cedendo
-                parte de sua casa como lar temporário para cães resgatados.
+                Para o Sr. Bene, bastava encontrar um cão perdido para acolhê-lo
+                em casa. Com o tempo, ele passou a apoiar outros protetores,
+                cedendo parte de sua casa como lar temporário para cães
+                resgatados.
               </p>
               <p>
-                Inspirado pelo pai e comprometido com a causa animal, Wladimir
-                também começou a resgatar. Logo, o amplo quintal da família se
-                tornou o lar temporário de muitos cães abandonados — e assim
-                nasceu o Abrigo do Wlad.
+                Inspirado pelo pai, Wladimir deixou um emprego estável e bem
+                remunerado em <time dateTime="2012">2012</time> e começou a
+                resgatar cães. O quintal da família passou a acolher cada vez
+                mais animais abandonados. Assim nasceu o Abrigo do Wlad.
               </p>
             </div>
-          </div>
-        </section>
+          </section>
 
-        <section className={styles.reading} aria-labelledby="history-space-title">
-          <h2 id="history-space-title">O espaço</h2>
-          <div className={styles.prose}>
-            <p>
-              À medida que o trabalho de lar temporário cresceu, os recursos
-              continuaram limitados. Os custos vão muito além de ração e água:
-              equipe, energia, medicamentos, manutenção, atendimento
-              veterinário e internações consomem grande parte do orçamento. Os
-              cães resgatados pelo próprio Wladimir são custeados integralmente
-              por ele.
+          <section className={styles.chapter} aria-labelledby="history-space-title">
+            <h2 id="history-space-title">Como o abrigo cresceu</h2>
+            <p className={styles.prose}>
+              À medida que o acolhimento cresceu, o espaço se deteriorou. O
+              abrigo precisava de melhorias para oferecer conforto e segurança
+              aos cães, especialmente aos que permaneceriam ali.
             </p>
-            <p>
-              Com o passar dos anos, o espaço se deteriorou e deixou de atender
-              adequadamente às necessidades de conforto e segurança dos
-              animais, sobretudo daqueles que permanecerão no abrigo.
-            </p>
-          </div>
-          <div className={styles.milestones}>
-            <p>
-              Com a ajuda de amigos e de projetos de arrecadação, uma obra foi
-              iniciada em <time dateTime="2020">2020</time> no terreno ao lado
-              para criar espaços destinados a cães idosos e com necessidades
-              especiais, quarentena e medicação.
-            </p>
-            <p>
-              Em <time dateTime="2021">2021</time>, começaram as melhorias na
-              área antiga, com reparos em pisos e infiltrações, reorganização
-              dos ambientes e instalação de novos portões, telas e telhado.
-            </p>
-          </div>
-        </section>
+            <dl className={`${styles.milestones} ${styles.prose}`}>
+              <div>
+                <dt><time dateTime="2020">2020</time></dt>
+                <dd>
+                  Com a ajuda de amigos e de projetos de arrecadação, começou a
+                  obra no terreno ao lado. Ela previa espaços para cães idosos
+                  e com necessidades especiais, além de áreas de quarentena e
+                  medicação.
+                </dd>
+              </div>
+              <div>
+                <dt><time dateTime="2021">2021</time></dt>
+                <dd>
+                  Começaram as melhorias na área original, com reparos em pisos
+                  e infiltrações, reorganização dos ambientes e instalação de
+                  novos portões, telas e telhado.
+                </dd>
+              </div>
+            </dl>
+          </section>
 
-        <section className={styles.project} aria-labelledby="history-support-title">
-          <Card size="sm" className={styles.projectCard}>
-            {projectImage && (
-              <picture className={styles.projectMedia}>
-                <source
-                  media="(min-width: 769px)"
-                  srcSet={projectDesktopImageSrcSet}
-                  sizes="24rem"
-                />
-                <img
-                  src={projectImage}
-                  srcSet={projectImageSrcSet}
-                  sizes="(max-width: 46rem) calc(100vw - 3rem - 2px), calc(43rem - 2px)"
-                  alt=""
-                  width={1152}
-                  height={648}
-                  loading="lazy"
-                  decoding="async"
-                />
-              </picture>
-            )}
-            <div className={styles.projectCopy}>
-              <h2 id="history-support-title">Captação de recursos</h2>
-              <p>
-                Um dos projetos criados para arrecadar recursos foi a
-                reciclagem de tampinhas plásticas. A iniciativa coleta
-                tampas e outros materiais de polipropileno, que são
-                vendidos a empresas recicladoras. O valor arrecadado
-                contribui para as obras e para o cuidado dos animais.
-              </p>
-              <ButtonLink
-                href={projectHref}
-                onClick={handleProjectClick}
-                variant="secondary"
-                rightIcon={<ArrowRight size={18} aria-hidden="true" />}
-              >
-                Conheça o Projeto Tampinhas
-              </ButtonLink>
-            </div>
-          </Card>
-        </section>
+          <section className={styles.chapter} aria-labelledby="history-support-title">
+            <h2 id="history-support-title">Como o cuidado se mantém</h2>
+            <p className={styles.prose}>
+              O abrigo funciona com recursos limitados. Além de ração e água,
+              o orçamento cobre equipe, energia, manutenção, medicamentos,
+              atendimento veterinário e internações. Wladimir arca com todos
+              os custos dos cães que ele próprio resgata.
+            </p>
+            <Card size="sm" className={styles.projectCard}>
+              {projectImage && (
+                <picture className={styles.projectMedia}>
+                  <source
+                    media="(min-width: 769px)"
+                    srcSet={projectDesktopImageSrcSet}
+                    sizes="17rem"
+                  />
+                  <img
+                    src={projectImage}
+                    srcSet={projectImageSrcSet}
+                    sizes="(max-width: 46rem) calc(100vw - 3rem - 2px), calc(43rem - 2px)"
+                    alt=""
+                    width={1152}
+                    height={648}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </picture>
+              )}
+              <div className={styles.projectCopy}>
+                <h3>Projeto Tampinhas</h3>
+                <p>
+                  O abrigo arrecada tampinhas plásticas e outros materiais de
+                  polipropileno e os vende para empresas recicladoras. O valor
+                  arrecadado ajuda a custear as obras e o cuidado dos cães.
+                </p>
+                <ButtonLink
+                  href={projectHref}
+                  onClick={handleProjectClick}
+                  variant="secondary"
+                  rightIcon={<ArrowRight size={18} aria-hidden="true" />}
+                >
+                  Conheça o Projeto Tampinhas
+                </ButtonLink>
+              </div>
+            </Card>
+          </section>
 
-        <footer className={styles.articleFooter}>
-          <PageFeedback pageId="sobre_nos" className={styles.feedback} />
-        </footer>
+          <footer className={styles.articleFooter}>
+            <PageFeedback pageId="sobre_nos" className={styles.feedback} />
+          </footer>
+        </div>
       </article>
     </main>
   );

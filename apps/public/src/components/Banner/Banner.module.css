@@ -13,7 +13,7 @@
 .bannerContent {
   --banner-inset: clamp(1rem, 3vw, 2rem);
   --banner-title-size: clamp(2rem, 4vw, 3rem);
-  --banner-photo-height: clamp(10rem, 45vw, 15rem);
+  --banner-photo-height: clamp(15rem, 62vw, 19rem);
 }
 
 .banner {
