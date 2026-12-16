@@ -1,3 +1,9 @@
+.location {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .onImage {
   background-color: var(--glass-secondary);
   color: var(--text-on-image);

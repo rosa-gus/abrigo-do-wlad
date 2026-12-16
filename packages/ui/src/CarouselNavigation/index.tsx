@@ -1,8 +1,9 @@
-import type { HTMLAttributes } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Button } from "../Button";
 import type { CarouselAPI } from "../Carousel";
+import { Separator } from "../Separator";
 import { cn } from "../utils";
 
 import styles from "./CarouselNavigation.module.css";
@@ -16,6 +17,7 @@ export type CarouselNavigationProps = HTMLAttributes<HTMLDivElement> & {
   showCounter?: boolean;
   showDots?: boolean;
   size?: "sm" | "md";
+  trailingAction?: ReactNode;
 };
 
 /**
@@ -30,6 +32,7 @@ export function CarouselNavigation({
   showCounter = true,
   showDots = true,
   size = "sm",
+  trailingAction,
   className,
   "aria-label": ariaLabel = "Navegação do carrossel",
   ...props
@@ -95,6 +98,13 @@ export function CarouselNavigation({
       >
         <ChevronRight size={iconSize} aria-hidden="true" />
       </Button>
+
+      {trailingAction && (
+        <>
+          <Separator orientation="vertical" />
+          {trailingAction}
+        </>
+      )}
     </div>
   );
 }

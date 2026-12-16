@@ -1,4 +1,6 @@
 .bannerFrame {
+  --banner-frame-bottom-padding: 0.5rem;
+
   display: contents;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -95,14 +97,15 @@
 
 .bannerAside {
   display: flex;
-  padding: 0.75rem var(--banner-inset);
+  padding-block-start: var(--banner-frame-bottom-padding);
+  padding-inline: var(--banner-inset);
 }
 
 @media (max-width: 768px) {
   .bannerFrame[data-framed-on-mobile] {
     display: block;
     margin: 1rem 1rem 2rem;
-    padding: 0.5rem;
+    padding: 0.5rem 0.5rem var(--banner-frame-bottom-padding);
   }
 
   .banner[data-image-ready="true"] {
@@ -113,11 +116,13 @@
 /* A shared surface joins the desktop navigation and the inset image. */
 @media (min-width: 769px) {
   .bannerFrame {
+    --banner-frame-bottom-padding: 1rem;
+
     display: block;
     width: calc(100% - 4rem);
     max-width: 1200px;
     margin: 1rem auto var(--banner-frame-bottom-space, 2rem);
-    padding: 84px 1rem 1rem;
+    padding: 84px 1rem var(--banner-frame-bottom-padding);
   }
 
   .bannerContent {
