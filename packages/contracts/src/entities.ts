@@ -11,6 +11,22 @@ export const MAX_DOG_TEMPERAMENT_LENGTH = 80;
 export const MAX_DOG_AGE_YEARS = 30;
 export const MAX_DOG_AGE_MONTHS = MAX_DOG_AGE_YEARS * 12;
 
+export const DOG_APPEARANCE_LABELS: Readonly<Record<string, string>> = {
+  caramelo: "Caramelo (Patrimônio Nacional)",
+  pretinho: "Pretinho (Nada Básico)",
+  fiapoManga: "Fiapo de Manga (Arrepiados)",
+  peludinhos: "Peludinhos",
+  BrasilEgito: "Mistura do Brasil com Egito",
+};
+
+export const dogAgeEstimateSchema = z.object({
+  minMonths: z.number().int().min(1).max(MAX_DOG_AGE_MONTHS),
+  maxMonths: z.number().int().min(1).max(MAX_DOG_AGE_MONTHS),
+  estimatedOn: z.iso.date(),
+  referenceSource: z.enum(["recorded", "migrationBaseline"]),
+}).refine(({ minMonths, maxMonths }) => minMonths <= maxMonths);
+export type DogAgeEstimate = z.infer<typeof dogAgeEstimateSchema>;
+
 export const DOG_AGE_CATEGORIES = ["filhote", "adulto", "idoso"] as const;
 export const DOG_AGE_UNITS = ["anos", "meses"] as const;
 export const DOG_SEXES = ["Macho", "Fêmea"] as const;
@@ -149,7 +165,8 @@ const dogWritableFieldsSchema = z.object({
   fotos: z
     .array(httpsUrlSchema)
     .max(MAX_DOG_PHOTOS, `Um cachorro pode ter no máximo ${MAX_DOG_PHOTOS} fotos.`),
-  cor: z.string().trim().min(1, "Informe a cor do cachorro.").max(80),
+  cor: z.string().trim().max(80),
+  appearanceLabel: z.string().trim().max(80).optional(),
   instaLink: z.union([z.literal(""), httpsUrlSchema]),
   descricaoCompleta: z.string().trim().max(5_000),
 });
@@ -164,7 +181,6 @@ const dogDraftFieldsSchema = dogWritableFieldsSchema.extend({
   sexo: optionalDetail(dogSexSchema),
   temperamento: optionalDetail(dogTemperamentWriteSchema),
   status: optionalDetail(dogHealthStatusSchema),
-  cor: z.string().trim().max(80),
   publicationStatus: publicationStatusSchema,
 });
 
@@ -208,6 +224,13 @@ export const dogInputSchema = dogInputFieldsSchema.superRefine((data, context) =
   requirePublishedFields(data, context, dogWritableFieldsSchema)
 );
 
+// An edit can carry forward an existing value the newer authoring format cannot express.
+export const dogInputWithPreservedAgeSchema = dogInputFieldsSchema
+  .extend({ idade: optionalDetail(dogAgeReadSchema).default("") })
+  .superRefine((data, context) =>
+    requirePublishedFields(data, context, dogWritableFieldsSchema.extend({ idade: dogAgeReadSchema }))
+  );
+
 export const dogDetailsSchema = dogInputFieldsSchema.omit({ fotos: true })
   .superRefine((data, context) =>
     requirePublishedFields(data, context, dogWritableFieldsSchema.omit({ fotos: true }))
@@ -215,6 +238,7 @@ export const dogDetailsSchema = dogInputFieldsSchema.omit({ fotos: true })
 
 export const dogUpdateSchema = dogDraftFieldsSchema.extend({
   expectedUpdateTime: z.string().datetime().optional(),
+  reassessAge: z.literal(true).optional(),
 }).partial().refine(
   (value) => Object.keys(value).some(key => key !== "expectedUpdateTime"),
   "Informe ao menos um campo para atualizar o cachorro.",
@@ -234,6 +258,8 @@ export const dogEntitySchema = dogInputFieldsSchema.extend({
   revision: z.string().datetime().optional(),
   updatedAt: z.string().datetime().optional(),
   publishedAt: z.string().datetime().optional(),
+  ageEstimate: dogAgeEstimateSchema.nullish(),
+  ageDisplay: z.string().optional(),
   // Reads allow incomplete drafts and legacy values to be corrected manually.
   idade: optionalDetail(dogAgeReadSchema).default(""),
   temperamento: optionalDetail(dogTemperamentReadSchema).default(""),

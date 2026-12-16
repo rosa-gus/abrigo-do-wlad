@@ -1,6 +1,6 @@
 // Persisted document versions. Independent from API/KV payload schema versions.
 // Advance a collection only when its writers and migration definition agree.
-export const DOG_DOCUMENT_SCHEMA_VERSION = 1;
+export const DOG_DOCUMENT_SCHEMA_VERSION = 2;
 export const RECYCLE_POINT_DOCUMENT_SCHEMA_VERSION = 1;
 
 export function supportsDocumentVersion(data: { schemaVersion?: unknown }, currentVersion: number): boolean {

@@ -20,14 +20,6 @@ export type {
   DogUpdate,
 } from "@abrigo/contracts/entities";
 
-export const CORES_MAP: Record<string, string> = {
-  caramelo: "Caramelo (Patrimônio Nacional)",
-  pretinho: "Pretinho (Nada Básico)",
-  fiapoManga: "Fiapo de Manga (Arrepiados)",
-  peludinhos: "Peludinhos",
-  BrasilEgito: "Mistura do Brasil com Egito",
-};
-
 const DOG_TAG_LABELS: Record<DogTag, string> = {
   docil: "Dócil",
   brincalhao: "Brincalhão",

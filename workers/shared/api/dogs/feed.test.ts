@@ -9,6 +9,7 @@ import {
   getCurrentDogFeed,
   paginateDogFeed,
   seededShuffle,
+  toPublicDog,
   updateDogFeed,
   type DogFeed,
   type PublicDog,
@@ -290,7 +291,7 @@ test("GET dog feed reads the requested KV version and returns only one page", as
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("Cache-Control"), "no-store");
   assert.deepEqual(await response.json(), {
-    dogs: [feed.dogs[2]],
+    dogs: [{ ...feed.dogs[2], appearanceLabel: "Caramelo (Patrimônio Nacional)" }],
     totalItems: 3,
     currentPage: 2,
     totalPages: 2,
@@ -300,7 +301,7 @@ test("GET dog feed reads the requested KV version and returns only one page", as
   });
 });
 
-test("GET dog feed normalizes legacy tag labels before filtering", async () => {
+test("GET dog feed normalizes legacy tag and appearance labels before filtering", async () => {
   const legacyDog = dog("legacy", { tags: ["Dócil", "Sociável"] });
   const feed: DogFeed = {
     schemaVersion: 2,
@@ -316,7 +317,7 @@ test("GET dog feed normalizes legacy tag labels before filtering", async () => {
 
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
-    dogs: [{ ...legacyDog, tags: ["docil", "sociavel"] }],
+    dogs: [{ ...legacyDog, tags: ["docil", "sociavel"], appearanceLabel: "Caramelo (Patrimônio Nacional)" }],
     totalItems: 1,
     currentPage: 1,
     totalPages: 1,
@@ -343,7 +344,7 @@ test("GET dog feed falls back to the matching current copy when its versioned ke
 
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
-    dogs: [feed.dogs[2]],
+    dogs: [{ ...feed.dogs[2], appearanceLabel: "Caramelo (Patrimônio Nacional)" }],
     totalItems: 3,
     currentPage: 2,
     totalPages: 2,
@@ -351,6 +352,24 @@ test("GET dog feed falls back to the matching current copy when its versioned ke
     version: "2026-08-24",
     tagCounts: { docil: 3 },
   });
+});
+
+test("public v2 projection advances the estimated age on the calendar in Fortaleza", () => {
+  const record = document(dog("nina", { idade: "6 anos", cor: "caramelo" }));
+  Object.assign(record.data, {
+    schemaVersion: 2, name: "Nina", lifeStage: "puppy", sex: "female", temperamentSummary: "Dócil",
+    temperamentTraits: ["gentle"], vaccinationStatus: "in_progress", sterilizationStatus: "unknown",
+    photoUrls: [], appearanceLabel: "Pretinha de gala", appearanceFilterKey: "pretinho",
+    ageEstimate: { minMonths: 4, maxMonths: 6, estimatedOn: "2027-01-31", referenceSource: "recorded" },
+  });
+
+  const before = toPublicDog(record, new Date("2027-02-28T02:59:00Z"));
+  const after = toPublicDog(record, new Date("2027-02-28T03:00:00Z"));
+  assert.equal(before?.idade, "aproximadamente 4-6 meses");
+  assert.equal(after?.idade, "aproximadamente 5-7 meses");
+  assert.equal(after?.cor, "pretinho");
+  assert.equal(after?.appearanceLabel, "Pretinha de gala");
+  assert.equal(after?.cateIdade, "filhote");
 });
 
 test("GET dog feed reports an expired requested version without rebuilding it", async () => {

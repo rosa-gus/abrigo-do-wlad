@@ -108,7 +108,7 @@ afterEach(() => vi.restoreAllMocks());
 
 test("an older writer cannot delete media whose references may use a newer schema", async () => {
   const list = vi.spyOn(FirestoreRestClient.prototype, "listDocuments").mockResolvedValue([{
-    id: "dog-1", name: "dogs/dog-1", updateTime: TEST_REVISION, data: { schemaVersion: 2, photos: [linkedImage] },
+    id: "dog-1", name: "dogs/dog-1", updateTime: TEST_REVISION, data: { schemaVersion: 3, photos: [linkedImage] },
   }]);
   const fetcher = vi.spyOn(globalThis, "fetch");
   try {
@@ -788,7 +788,9 @@ test("new dog drafts persist partial fields and default to internal visibility",
     assert.equal(response.status, 201);
     const saved = create.mock.calls[0][1];
     assert.equal(saved.publicationStatus, "draft");
-    assert.equal(saved.schemaVersion, 1);
+    assert.equal(saved.schemaVersion, 2);
+    assert.equal(saved.name, "Nina");
+    assert.equal(saved.ageEstimate, null);
     assert.equal(saved.status, "");
     assert.equal(saved.idade, "");
     assert.equal(saved.publishedAt, undefined);
@@ -900,7 +902,8 @@ test("recycle points accept partial drafts but reject incomplete publication", a
 });
 
 test.each(["dogs/123", "recycle-points/point-1"])("an older writer cannot mutate newer document versions at %s", async path => {
-  const stored = { id: "record", name: "record", data: { ...completeDog, schemaVersion: 2, publicationStatus: "draft" } };
+  const schemaVersion = path.startsWith("dogs/") ? 3 : 2;
+  const stored = { id: "record", name: "record", data: { ...completeDog, schemaVersion, publicationStatus: "draft" } };
   const find = vi.spyOn(FirestoreRestClient.prototype, "findDocumentsByField").mockResolvedValue([stored]);
   const get = vi.spyOn(FirestoreRestClient.prototype, "getDocument").mockResolvedValue(stored);
   const update = vi.spyOn(FirestoreRestClient.prototype, "updateDocument").mockResolvedValue({});
