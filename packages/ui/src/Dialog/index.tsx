@@ -6,7 +6,7 @@ import styles from "./Dialog.module.css";
 
 import { X } from "lucide-react";
 
-export type DialogSize = "sm" | "md" | "lg" | "xl" | "fullscreen-mobile";
+export type DialogSize = "sm" | "md" | "lg" | "xl" | "fullscreen-mobile" | "fullscreen";
 export type DialogLayout = "default" | "structured";
 export type DialogMobileMode = "default" | "fullscreen";
 export type DialogIconTone =
@@ -30,6 +30,7 @@ const sizeClasses: Record<DialogSize, string> = {
   lg: styles.sizeLg,
   xl: styles.sizeXl,
   "fullscreen-mobile": styles.sizeFullscreenMobile,
+  fullscreen: styles.sizeFullscreen,
 };
 
 const iconToneClasses: Partial<Record<DialogIconTone, string>> = {
@@ -43,6 +44,7 @@ const iconToneClasses: Partial<Record<DialogIconTone, string>> = {
 const Dialog = DialogPrimitive.Root;
 
 const DialogTrigger = DialogPrimitive.Trigger;
+const DialogClose = DialogPrimitive.Close;
 
 const DialogPortal = DialogPrimitive.Portal;
 
@@ -90,9 +92,9 @@ const DialogHeader = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div className={cn(styles.header, className)} {...props}>
     {children}
-    <DialogPrimitive.Close className={styles.closeButton} aria-label="Fechar diálogo">
+    <DialogClose className={styles.closeButton} aria-label="Fechar diálogo">
       <X size={20} />
-    </DialogPrimitive.Close>
+    </DialogClose>
   </div>
 );
 DialogHeader.displayName = "DialogHeader";
@@ -165,6 +167,7 @@ DialogDescription.displayName = DialogPrimitive.Description.displayName;
 export {
   Dialog,
   DialogTrigger,
+  DialogClose,
   DialogContent,
   DialogHeader,
   DialogIcon,

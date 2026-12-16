@@ -105,6 +105,23 @@
   animation: contentHide 350ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.content.sizeFullscreen {
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  transform: none;
+}
+
+.sizeFullscreen[data-state] {
+  animation: none;
+}
+
 .header {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

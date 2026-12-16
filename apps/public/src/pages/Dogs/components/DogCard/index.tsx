@@ -2,6 +2,7 @@ import { BriefcaseMedical, ChevronRight, LoaderCircle, PawPrint } from "lucide-r
 import { Card, CardTitle } from "@jaci/ui/Card";
 import { Separator } from "@jaci/ui/Separator";
 import { getOptimizedImageUrl } from "@abrigo/media/cloudinary";
+import simbaImage from "@/assets/images/simba.jpg";
 import { analytics } from "@/utils/analytics";
 import { type Dog } from "@/types/dogs";
 import styles from "./DogCard.module.css";
@@ -13,13 +14,15 @@ interface DogCardProps {
 }
 
 export function DogCard({ data, onClick, isLoading }: DogCardProps) {
-  const dogImageUrl = getOptimizedImageUrl(data.fotos[0], {
-    width: 640,
-    height: 800,
-    quality: 75,
-    crop: "fill",
-    gravity: "auto",
-  });
+  const dogImageUrl = import.meta.env.PUBLIC_DEV_TOOLS
+    ? simbaImage
+    : getOptimizedImageUrl(data.fotos[0], {
+        width: 640,
+        height: 800,
+        quality: 75,
+        crop: "fill",
+        gravity: "auto",
+      });
 
   const handleClick = () => {
     analytics.trackDogView(data.id, data.nome, data.idade, data.sexo);

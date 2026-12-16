@@ -34,34 +34,6 @@
   gap: .25rem;
 }
 
-.gallery {
-  position: relative;
-  display: grid;
-  min-height: 0;
-  overflow: hidden;
-  place-items: center;
-  border-radius: var(--radius-lg);
-  background-color: var(--surface-water);
-  color: var(--text-muted);
-}
-
-.carouselImage {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  pointer-events: none;
-}
-
-.carouselButtons {
-  position: absolute;
-  z-index: 2;
-  inset-inline: 0;
-  bottom: clamp(.75rem, 4vw, 2rem);
-  display: flex;
-  justify-content: center;
-  padding-inline: .75rem;
-}
-
 .details {
   display: flex;
   min-width: 0;
@@ -79,7 +51,7 @@
   --scroll-shadow-top-height: 5rem;
   --scroll-shadow-top-background: radial-gradient(
     ellipse 8.25rem var(--scroll-shadow-top-height) at top right,
-    var(--surface-card) 78%,
+    var(--profile-actions-gradient-color, var(--surface-card)) 78%,
     transparent
   );
 
@@ -258,15 +230,14 @@
     border-radius: var(--radius);
   }
 
-  .gallery {
-    height: clamp(12rem, 45dvh, 25rem);
-    border-radius: 0;
-  }
-
   .details {
     align-self: stretch;
     border: 0;
     border-radius: inherit;
+  }
+
+  .details .modalScrollArea {
+    --profile-actions-gradient-color: color-mix(in srgb, var(--surface-card) 55%, transparent);
   }
 
   .profileHeader .title {
