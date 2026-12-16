@@ -6,6 +6,8 @@ import { loadMigrations } from "./registry.mjs";
 import { migrations as workerMigrations } from "./worker-registry.mjs";
 import { main, parseArguments } from "../migrate.mjs";
 import { DOG_DOCUMENT_SCHEMA_VERSION, RECYCLE_POINT_DOCUMENT_SCHEMA_VERSION } from "../../workers/shared/document-schema.ts";
+import { DOG_AGE_MIGRATION_BASELINE, dogProfileWrites, readDogProfile } from "../../packages/domain/src/dogs/profile.ts";
+import { dogInputSchema } from "../../packages/contracts/src/entities.ts";
 
 const NOW = Date.parse("2026-11-15T12:00:00.000Z");
 const first = { ...publication, checksum: "a".repeat(64) };
@@ -144,6 +146,61 @@ test("registry is ordered, checksummed and enforces an unbroken version chain", 
   expect(validateMigrations([first, second]).get("dogs")).toBe(2);
   expect(() => validateMigrations([second])).toThrow("version chain");
   expect(() => validateMigrations([first, first])).toThrow();
+});
+
+test("v2 migrates dog profiles in batches, preserves the legacy fields and derives the age without rewriting", async () => {
+  const store = new MemoryStore();
+  const legacy = {
+    nome: "Nina", idade: "2-3 anos", cateIdade: "adulto", sexo: "Fêmea", temperamento: "Dócil",
+    tags: ["dócil", "brincalhão"], status: "Apenas Castrado", cor: "pretinho", id: 123,
+    fotos: ["https://example.test/nina.jpg"], retainedPhotos: ["https://example.test/old.jpg"],
+    instaLink: "https://example.test/nina", descricaoCompleta: "Descrição", publicationStatus: "published", schemaVersion: 1,
+  };
+  store.seed("dogs/a", encodeMetadata(legacy));
+  seedDog(store, "z", encodeMetadata({ idade: "adulta", cor: "Uma piada nova", schemaVersion: 1 }));
+  store.seed("recycle_points/a", encodeMetadata({ name: "Ponto", schemaVersion: 1 }));
+  const migrations = await loadMigrations();
+  const afterBaseline = new Date(DOG_AGE_MIGRATION_BASELINE + "T18:00:00.000Z");
+  afterBaseline.setUTCFullYear(afterBaseline.getUTCFullYear() + 1);
+  const instance = runner(store, { migrations });
+  expect((await instance.plan()).at(-1)).toMatchObject({ changes: 2 });
+  expect(store.commits).toHaveLength(0);
+  await instance.up();
+
+  const stored = decodeMetadata(await store.get("dogs/a"));
+  expect(stored).toMatchObject({
+    ...legacy, schemaVersion: 2, name: "Nina", legacyId: 123,
+    ageEstimate: { minMonths: 24, maxMonths: 36, estimatedOn: DOG_AGE_MIGRATION_BASELINE, referenceSource: "migrationBaseline" },
+    lifeStage: "adult", sex: "female", temperamentTraits: ["gentle", "playful"],
+    vaccinationStatus: "unknown", sterilizationStatus: "sterilized",
+    photoUrls: legacy.fotos, retainedPhotoUrls: legacy.retainedPhotos, appearanceLabel: "Pretinho (Nada Básico)", appearanceFilterKey: "pretinho",
+    externalLinks: { instagram: legacy.instaLink }, profileDescription: legacy.descricaoCompleta,
+  });
+  const projection = readDogProfile({ ...stored, idade: "99 anos", nome: "Obsoleto", cor: "caramelo" }, afterBaseline);
+  expect(projection).toMatchObject({
+    nome: "Nina", idade: "2-3 anos", ageDisplay: "aproximadamente 3-4 anos", cor: "pretinho",
+  });
+  const input = dogInputSchema.parse({ ...projection, appearanceLabel: "Pretinha de gala" });
+  expect(dogProfileWrites(input, afterBaseline, projection)).toMatchObject({
+    ageEstimate: stored.ageEstimate, cor: "pretinho", appearanceLabel: "Pretinha de gala",
+  });
+  expect(dogProfileWrites(input, afterBaseline, projection, true).ageEstimate).toMatchObject({
+    referenceSource: "recorded", minMonths: 24, maxMonths: 36,
+  });
+
+  const unresolved = decodeMetadata(await store.get("dogs/z"));
+  expect(unresolved).toMatchObject({ schemaVersion: 2, idade: "adulta", unresolvedAgeText: "adulta", appearanceLabel: "Uma piada nova" });
+  expect(readDogProfile(unresolved, afterBaseline).ageDisplay).toBe("adulta");
+  expect(decodeMetadata(await store.get("recycle_points/a")).schemaVersion).toBe(1);
+  expect((await instance.plan()).at(-1)).toMatchObject({ changes: 0 });
+});
+
+test("v2 refuses divergent data already present in a destination field", async () => {
+  const store = new MemoryStore();
+  seedDog(store, "a", encodeMetadata({ name: "Outro", schemaVersion: 1 }));
+  const instance = runner(store, { migrations: await loadMigrations() });
+  await expect(instance.plan()).rejects.toThrow("Conflicting dog fields: name.");
+  expect(store.commits).toHaveLength(0);
 });
 
 test("plan simulates multiple future versions without any metadata or source writes", async () => {

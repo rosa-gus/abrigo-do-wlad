@@ -44,9 +44,10 @@ export default function EditDog() {
     };
   }, [dogId, id]);
 
-  const handleUpdate = async (finalData: DogInput) => {
+  const handleUpdate = async (finalData: DogInput, reassessAge?: true) => {
     if (!dogData) return;
-    await updateDog(dogRouteId(dogData), { ...finalData, expectedUpdateTime: dogData.revision });
+    const idade = reassessAge || finalData.idade !== dogData.idade ? finalData.idade : undefined;
+    await updateDog(dogRouteId(dogData), { ...finalData, idade, reassessAge, expectedUpdateTime: dogData.revision });
   };
 
   if (loading) {

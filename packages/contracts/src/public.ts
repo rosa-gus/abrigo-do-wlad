@@ -3,7 +3,7 @@ export interface PublicDog<TStatus extends string = string> {
   id: string; publicSlug: string; nome: string; idade: string;
   cateIdade: "filhote" | "adulto" | "idoso";
   sexo: string; temperamento: string; tags: string[]; status: TStatus;
-  fotos: string[]; cor: string; instaLink?: string; descricaoCompleta?: string;
+  fotos: string[]; cor: string; appearanceLabel?: string; instaLink?: string; descricaoCompleta?: string;
 }
 export interface DogFeed {
   schemaVersion: 2; version: string; generatedAt: string; dogs: PublicDog[];

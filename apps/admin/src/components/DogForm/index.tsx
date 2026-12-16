@@ -6,7 +6,6 @@ import { Button } from "@jaci/ui/Button";
 import { Field, Input, Textarea } from "@jaci/ui/Field";
 import * as SelectComponent from "@jaci/ui/Select";
 import {
-  CORES_MAP,
   DOG_HEALTH_STATUSES,
   DOG_TAGS,
   MAX_DOG_PHOTOS,
@@ -20,9 +19,9 @@ import {
 } from "../../types/dogs";
 import {
   dogAgeCategorySchema,
-  dogDetailsSchema,
   dogHealthStatusSchema,
   dogInputSchema,
+  dogInputWithPreservedAgeSchema,
   dogSexSchema,
   formatDogAge,
   parseDogAge,
@@ -49,7 +48,7 @@ type DogPhoto =
 
 interface DogFormProps {
   initialData?: DogProps;
-  onSubmit: (data: DogInput) => Promise<void>;
+  onSubmit: (data: DogInput, reassessAge?: true) => Promise<void>;
   title: string;
   buttonLabel: string;
 }
@@ -65,6 +64,7 @@ function createDogDetailsInput(initialData?: DogProps): DogDetailsInput {
     tags: initialData?.tags ?? [],
     status: initialData?.status ?? "",
     cor: initialData?.cor ?? "",
+    appearanceLabel: initialData?.appearanceLabel ?? "",
     instaLink: initialData?.instaLink ?? "",
     descricaoCompleta: initialData?.descricaoCompleta ?? "",
   };
@@ -85,6 +85,7 @@ export function DogForm({ initialData, onSubmit, title, buttonLabel }: DogFormPr
   const initialAge = parseDogAge(initialData?.idade ?? "");
   const [ageRange, setAgeRange] = useState(initialAge?.range ?? "");
   const [ageUnit, setAgeUnit] = useState<DogAgeUnit>(initialAge?.unit ?? "anos");
+  const [reassessAge, setReassessAge] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState("");
 
@@ -117,6 +118,7 @@ export function DogForm({ initialData, onSubmit, title, buttonLabel }: DogFormPr
     photo.kind === "existing" ? [photo.url] : []
   );
   const isDirty = !areFormValuesEqual(createDogDetailsInput(initialData), formData)
+    || reassessAge
     || photos.some(photo => photo.kind === "local")
     || !areFormValuesEqual(initialPhotoUrls, currentExistingPhotoUrls);
   const legacyAge = initialData?.idade
@@ -241,7 +243,11 @@ export function DogForm({ initialData, onSubmit, title, buttonLabel }: DogFormPr
 
   const save = async (publicationStatus: PublicationStatus) => {
     if (isSubmitting) return;
-    const validatedDetails = dogDetailsSchema.safeParse({ ...formData, publicationStatus });
+    const inputSchema = legacyAge && formData.idade === legacyAge
+      && (publicationStatus === "draft" || initialData?.publicationStatus === "published")
+      ? dogInputWithPreservedAgeSchema
+      : dogInputSchema;
+    const validatedDetails = inputSchema.safeParse({ ...formData, publicationStatus, fotos: [] });
     if (!validatedDetails.success) {
       setErrorInfo({
         show: true,
@@ -276,13 +282,14 @@ export function DogForm({ initialData, onSubmit, title, buttonLabel }: DogFormPr
         }
       }
 
-      const finalData = dogInputSchema.parse({
+      const finalData = inputSchema.parse({
         ...validatedDetails.data,
         fotos: finalPhotos,
       });
 
       setUploadProgress("Salvando dados...");
-      await onSubmit(finalData);
+      if (reassessAge) await onSubmit(finalData, true);
+      else await onSubmit(finalData);
 
       setSavedStatus(publicationStatus);
       setConfirmUnpublish(false);
@@ -374,9 +381,12 @@ export function DogForm({ initialData, onSubmit, title, buttonLabel }: DogFormPr
               description={(
                 <>
                   <span>Digite somente um número ou uma faixa com hífen.</span>
+                  {initialData?.ageEstimate && (
+                    <span> Referência da estimativa: {initialData.ageEstimate.estimatedOn.split("-").reverse().join("/")}.</span>
+                  )}
                   {legacyAge && (
                     <span className={styles.legacyValue} role="status">
-                      Valor anterior: “{legacyAge}”. Informe a idade no novo formato para salvar.
+                      Valor anterior: “{legacyAge}”. Informe uma nova estimativa para ativar a atualização automática.
                     </span>
                   )}
                 </>
@@ -418,6 +428,12 @@ export function DogForm({ initialData, onSubmit, title, buttonLabel }: DogFormPr
               </div>
             </Field>
           </div>
+          {initialData?.ageEstimate && initialData.idade === formData.idade && (
+            <label>
+              <input type="checkbox" checked={reassessAge} onChange={event => setReassessAge(event.target.checked)} />
+              Registrar a mesma faixa como uma nova estimativa feita hoje
+            </label>
+          )}
           <div className={styles.row}>
             <Field controlId="dog-age-category" label="Categoria">
               <SelectComponent.Select
@@ -530,22 +546,13 @@ export function DogForm({ initialData, onSubmit, title, buttonLabel }: DogFormPr
           description="Características usadas na busca e na apresentação pública."
         >
           <div className={styles.row}>
-            <Field controlId="dog-color" label="Cor">
-              <SelectComponent.Select
-                value={formData.cor}
-                onValueChange={value => setFormData({...formData, cor: value})}
-              >
-                <SelectComponent.SelectTrigger id="dog-color">
-                  <SelectComponent.SelectValue placeholder="Selecione a cor" />
-                </SelectComponent.SelectTrigger>
-                <SelectComponent.SelectContent>
-                  {Object.entries(CORES_MAP).map(([key, label]) => (
-                    <SelectComponent.SelectItem key={key} value={key}>
-                      {label}
-                    </SelectComponent.SelectItem>
-                  ))}
-                </SelectComponent.SelectContent>
-              </SelectComponent.Select>
+            <Field controlId="dog-appearance" label="Como você descreveria a aparência?">
+              <Input
+                value={formData.appearanceLabel ?? ""}
+                maxLength={80}
+                placeholder="Ex.: Pretinho (Nada Básico)"
+                onChange={event => setFormData({ ...formData, appearanceLabel: event.target.value })}
+              />
             </Field>
             <Field
               controlId="dog-temperament"

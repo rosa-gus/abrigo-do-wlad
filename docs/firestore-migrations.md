@@ -181,3 +181,27 @@ A migração inicial, `0001-publication-status`, preserva os
 estados explícitos, publica os registros legados sem status e introduz v1 em
 cães e pontos. A mudança semântica planejada requer definições próprias de
 migração e adaptação dos consumidores; não integra essa definição inicial.
+
+### Primeira entrega dos cães
+
+`0002-dog-semantic-fields` evolui somente `dogs` de v1 para v2. Ela
+preenche os campos em inglês e preserva as cópias antigas durante a transição.
+Publique as versões compatíveis do admin, site e cron antes de simular e
+aplicar a migração. O registro usa o mesmo ID de documento e o mesmo slug.
+
+Idades reconhecidas no formato legado recebem uma faixa em meses e a
+data-base fixa de 16/12/2026, no calendário de Fortaleza. A origem
+`migrationBaseline` indica a adoção da faixa cadastrada como ponto de partida.
+Valores que não podem ser convertidos permanecem visíveis para revisão.
+Ao registrar uma nova estimativa no admin, a referência passa a ser a data
+da avaliação. As projeções usam meses completos decorridos e o cron diário
+atualiza o feed público sem alterar as fichas.
+
+`appearanceLabel` recebe texto livre e opcional. Para fichas com um código
+editorial conhecido, `appearanceFilterKey` conserva o filtro público existente
+enquanto a descrição pode ser editada livremente.
+
+Depois da aplicação, verifique se o plano indica zero alterações pendentes e
+confirme a atualização do feed e do destaque. Confira especialmente as idades
+sem estimativa, as legendas de aparência e os filtros existentes. A retirada
+das cópias antigas fica para uma migração posterior.

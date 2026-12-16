@@ -46,7 +46,7 @@ test("GET /api/hero-dog returns the current hero dog", async () => {
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
     message: "Hero dog fetched successfully.",
-    data: { ...publicDog, id: "hero-123", publicSlug: "bidu" },
+    data: { ...publicDog, id: "hero-123", publicSlug: "bidu", appearanceLabel: "Caramelo (Patrimônio Nacional)" },
   });
 });
 
@@ -99,7 +99,7 @@ test("GET /api/dogs returns a filtered page from the KV feed", async () => {
 
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
-    dogs: feed.dogs,
+    dogs: [{ ...feed.dogs[0], appearanceLabel: "Caramelo (Patrimônio Nacional)" }],
     totalItems: 1,
     currentPage: 1,
     totalPages: 1,
@@ -153,7 +153,7 @@ test("GET /api/dogs/by-slug/:slug returns one dog independently from pagination"
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
     state: "available",
-    dog: currentDog,
+    dog: { ...currentDog, appearanceLabel: "Caramelo (Patrimônio Nacional)" },
   });
 });
 

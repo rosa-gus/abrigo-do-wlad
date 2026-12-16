@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { dogMediaUrls } from "@abrigo/domain/dogs/profile";
 import {
   createFirestoreClient,
   FirestoreRestError,
@@ -52,20 +53,12 @@ export type DogMediaMutation =
     }
   | { kind: "delete"; document: FirestoreDocument<Record<string, unknown>> };
 
-function photos(data: Record<string, unknown>): string[] {
-  return [data.fotos, data.retainedPhotos].flatMap((value) =>
-    Array.isArray(value)
-      ? value.filter((item): item is string => typeof item === "string")
-      : [],
-  );
-}
-
 function managedPhotos(
   data: Record<string, unknown>,
   cloudName: string | undefined,
 ): Map<string, string> {
   const result = new Map<string, string>();
-  const urls = photos(data);
+  const urls = dogMediaUrls(data);
   if (urls.length && !cloudName)
     throw new MediaAssetError(503, "Image service is not configured.");
   for (const url of urls) {
