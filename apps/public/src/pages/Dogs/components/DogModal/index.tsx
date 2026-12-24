@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as Lucide from "lucide-react";
 import { Link } from "react-router";
-import { type Dog, CORES_MAP } from "@/types/dogs";
+import type { Dog } from "@/types/dogs";
 import styles from "./DogModal.module.css";
 import { Button } from "@jaci/ui/Button";
 import {
@@ -139,9 +139,9 @@ export function DogModal({ dog: parentDog, isOpen, onClose }: ModalProps) {
                     <Separator orientation="vertical" />
                     <span>{dog.idade}</span>
                   </p>
-                  {dog.cor && (
+                  {dog.appearanceLabel && (
                     <p className={styles.characteristic}>
-                      {CORES_MAP[dog.cor] || dog.cor}
+                      {dog.appearanceLabel}
                     </p>
                   )}
                   <p className={styles.health}>

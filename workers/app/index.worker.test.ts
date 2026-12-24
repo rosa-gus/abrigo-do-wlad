@@ -155,7 +155,7 @@ describe("Worker app runtime", () => {
     expect(await env.KV.get("dogs-feed:current")).toBeNull();
   });
 
-  it("reads the hero dog through the local KV binding", async () => {
+  it("reads the hero dog through local KV and projects its legacy profile", async () => {
     await env.KV.put(
       "hero-dog",
       JSON.stringify({ id: "hero-runtime", nome: "Bidu" }),
@@ -169,7 +169,12 @@ describe("Worker app runtime", () => {
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({
       message: "Hero dog fetched successfully.",
-      data: { ...currentDogFeed().dogs[0], id: "hero-runtime", tags: ["docil"] },
+      data: {
+        ...currentDogFeed().dogs[0],
+        id: "hero-runtime",
+        tags: ["docil"],
+        appearanceLabel: "Caramelo (Patrimônio Nacional)",
+      },
     });
   });
 

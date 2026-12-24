@@ -5,6 +5,7 @@ import { jsonResponse } from "../env";
 import { getKvStore } from "../kv";
 import { acquireFeedPublicationLease, promoteFeedSnapshot, currentFeedSnapshotVersion, PublicationBusyError } from "./publication-state";
 import { isDogArchived } from "@abrigo/domain/dogs/archive";
+import { dogAppearanceLabelFromLegacy, readDogProfile } from "@abrigo/domain/dogs/profile";
 import { isPublished } from "@abrigo/domain/publication";
 import {
   ensureDogPublicSlug,
@@ -106,11 +107,12 @@ function isStringArray(value: unknown): value is string[] {
 
 export function toPublicDog(
   document: FirestoreDocument<Record<string, unknown>>,
+  now: Date = new Date(),
 ): Omit<PublicDog, "publicSlug"> | null {
-  const data = document.data;
+  const data = readDogProfile(document.data, now);
   if (
     typeof data.nome !== "string" ||
-    typeof data.idade !== "string" ||
+    typeof data.ageDisplay !== "string" ||
     !["filhote", "adulto", "idoso"].includes(String(data.cateIdade)) ||
     typeof data.sexo !== "string" ||
     typeof data.temperamento !== "string" ||
@@ -139,7 +141,7 @@ export function toPublicDog(
   return {
     id: document.id,
     nome: data.nome,
-    idade: data.idade,
+    idade: data.ageDisplay,
     cateIdade: data.cateIdade as PublicDog["cateIdade"],
     sexo: data.sexo,
     temperamento: data.temperamento,
@@ -147,6 +149,7 @@ export function toPublicDog(
     status: data.status,
     fotos: data.fotos,
     cor: data.cor,
+    ...(typeof data.appearanceLabel === "string" ? { appearanceLabel: data.appearanceLabel } : {}),
     ...(typeof data.instaLink === "string" && data.instaLink
       ? { instaLink: data.instaLink }
       : {}),
@@ -194,7 +197,11 @@ function normalizeStoredDogFeed(value: unknown): DogFeed | null {
   for (const dog of value.dogs) {
     const tags = dog.tags.map(normalizeDogTag);
     if (tags.some((tag) => tag === null)) return null;
-    dogs.push({ ...dog, tags: tags as string[] });
+    dogs.push({
+      ...dog,
+      tags: tags as string[],
+      appearanceLabel: dog.appearanceLabel ?? dogAppearanceLabelFromLegacy(dog.cor),
+    });
   }
 
   return { ...value, dogs };
@@ -215,7 +222,7 @@ export async function updateDogFeed(
   );
   const sourceDogs = documents.flatMap((document) => {
     if (isDogArchived(document.data) || !isPublished(document.data)) return [];
-    const dog = toPublicDog(document);
+    const dog = toPublicDog(document, now);
     return dog ? [dog] : [];
   });
   const dogs: PublicDog[] = [];

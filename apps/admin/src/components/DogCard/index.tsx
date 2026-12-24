@@ -85,7 +85,7 @@ export function DogCard({ dog, onArchive, onDiscard, priority = false }: DogCard
           </>}
           <span className={styles.category}>{dog.cateIdade || "Categoria pendente"}</span>
           {" "}<Separator orientation="vertical" />{" "}
-          <span>{dog.idade || "Idade pendente"}</span>
+          <span>{dog.ageDisplay || "Idade pendente"}</span>
         </p>
         <p className={styles.healthInfo}>{dog.status || "Saúde pendente"}</p>
 

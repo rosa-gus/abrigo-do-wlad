@@ -9,6 +9,7 @@
     "./adoptions/transitions": "./src/adoptions/transitions.ts",
     "./document-schema": "./src/document-schema.ts",
     "./dogs/archive": "./src/dogs/archive.ts",
+    "./dogs/profile": "./src/dogs/profile.ts",
     "./publication": "./src/publication.ts"
   },
   "dependencies": {

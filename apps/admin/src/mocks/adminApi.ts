@@ -19,6 +19,7 @@ import {
   recyclePointUpdateSchema,
 } from "@abrigo/contracts/entities";
 import { dogArchiveDates, isDogArchived } from "@abrigo/domain/dogs/archive";
+import { dogProfileWrites, readDogProfile } from "@abrigo/domain/dogs/profile";
 import { createMockMediaUrl, deleteMockMediaUrl, resetMockMedia } from "./media";
 
 import type { AdoptionStatus } from "@abrigo/contracts/adoptions";
@@ -431,9 +432,10 @@ async function handleDogs(
       if (listState !== "active" && listState !== "archived") {
         return jsonResponse({ error: "Invalid dog list state." }, 400);
       }
+      const asOf = new Date();
       return mockPage(request, state.dogs.filter((dog) =>
         isDogArchived(dog) === (listState === "archived")
-      ), `dogs:${listState}`);
+      ).map(dog => ({ ...dog, ...readDogPresentation(dog, asOf) })), `dogs:${listState}`);
     }
     if (request.method !== "POST") return methodNotAllowed(["GET", "POST"]);
 
@@ -445,7 +447,8 @@ async function handleDogs(
     }
     const input = parsedInput.data;
     const documentId = crypto.randomUUID();
-    const dog = { ...input, schemaVersion: DOG_DOCUMENT_SCHEMA_VERSION, documentId, revision: new Date().toISOString(), ...publicationMetadata({}, input.publicationStatus) };
+    const asOf = new Date();
+    const dog = { ...dogProfileWrites(input, asOf), schemaVersion: DOG_DOCUMENT_SCHEMA_VERSION, documentId, revision: asOf.toISOString(), ...publicationMetadata({}, input.publicationStatus) };
     state.dogs.push(dog);
     recordMutation(request, `dogs/${documentId}`);
     return jsonResponse({ id: documentId, documentId }, 201);
@@ -466,7 +469,8 @@ async function handleDogs(
   const id = state.dogs[index].documentId;
 
   if (request.method === "GET") {
-    const response = jsonResponse(state.dogs[index]);
+    const dog = state.dogs[index];
+    const response = jsonResponse({ ...dog, ...readDogPresentation(dog, new Date()) });
     response.headers.set("ETag", `"${state.dogs[index].revision}"`);
     return response;
   }
@@ -485,17 +489,23 @@ async function handleDogs(
     }
     const precondition = mockDogPrecondition(request, state.dogs[index], parsedUpdate.data.expectedUpdateTime);
     if (precondition) return precondition;
-    const merged = dogInputSchema.safeParse({ ...state.dogs[index], ...parsedUpdate.data });
-    if (!merged.success) return validationErrorResponse(merged.error.issues[0]?.message ?? "Ficha incompleta.");
+    const asOf = new Date();
     const previous = state.dogs[index];
+    const presented = readDogProfile({ ...previous }, asOf);
+    const merged = dogInputSchema.safeParse({ ...presented, ...parsedUpdate.data });
+    if (!merged.success) return validationErrorResponse(merged.error.issues[0]?.message ?? "Ficha incompleta.");
     const removedPhotos = parsedUpdate.data.fotos
       ? previous.fotos.filter((photo) => !parsedUpdate.data.fotos?.includes(photo))
       : [];
-    state.dogs[index] = {
-      ...previous, ...merged.data, ...publicationMetadata(previous, merged.data.publicationStatus),
+    const retainedPhotos = Array.from(new Set([...(previous.retainedPhotos ?? []), ...removedPhotos]));
+    const updatedDog = {
+      ...previous, ...dogProfileWrites(merged.data, asOf, presented, parsedUpdate.data.reassessAge),
+      ...publicationMetadata(previous, merged.data.publicationStatus),
+      schemaVersion: DOG_DOCUMENT_SCHEMA_VERSION,
       revision: nextDogRevision(previous),
-      retainedPhotos: Array.from(new Set([...(previous.retainedPhotos ?? []), ...removedPhotos])),
+      retainedPhotos, retainedPhotoUrls: retainedPhotos,
     };
+    state.dogs[index] = updatedDog;
     recordMutation(request, `dogs/${id}`);
     return jsonResponse({ ok: true });
   }
@@ -553,6 +563,11 @@ async function handleDogs(
     return jsonResponse({ ok: true });
   }
   return methodNotAllowed(operation ? ["POST"] : ["GET", "PATCH"]);
+}
+
+function readDogPresentation(dog: DogProps, asOf: Date) {
+  const { idade, ageDisplay, ageEstimate, appearanceLabel } = readDogProfile({ ...dog }, asOf);
+  return { idade, ageDisplay, ageEstimate, appearanceLabel };
 }
 
 function nextDogRevision(dog: DogProps): string {

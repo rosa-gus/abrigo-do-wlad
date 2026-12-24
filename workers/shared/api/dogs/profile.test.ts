@@ -27,6 +27,7 @@ function dog(id = "dog-1"): PublicDog {
     status: "Vacinado e Castrado",
     fotos: [],
     cor: "caramelo",
+    appearanceLabel: "Caramelo (Patrimônio Nacional)",
   };
 }
 

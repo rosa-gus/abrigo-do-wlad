@@ -1,5 +1,6 @@
 import {
   dogInputSchema,
+  dogInputWithPreservedAgeSchema,
   DOG_LIST_FIELDS,
   DOG_DETAIL_FIELDS,
   type DogInput,
@@ -10,6 +11,7 @@ import {
   supportsDocumentVersion,
 } from "@abrigo/domain/document-schema";
 import { isPublished, publicationMetadata } from "@abrigo/domain/publication";
+import { dogName, dogProfileWrites, readDogProfile, retainedDogPhotos, visibleDogPhotos } from "@abrigo/domain/dogs/profile";
 import {
   dogArchiveDates,
   isDogArchived,
@@ -56,6 +58,7 @@ export function createDogService(
     reason: DogArchiveReason,
     removedAt: string,
   ) {
+    const name = dogName(document.data);
     if (
       isPublished(document.data) &&
       typeof document.data.publishedAt === "string"
@@ -64,8 +67,8 @@ export function createDogService(
         projection.saveTombstone({
           id: document.id,
           nome:
-            typeof document.data.nome === "string" && document.data.nome.trim()
-              ? document.data.nome
+            typeof name === "string" && name.trim()
+              ? name
               : "Cão",
           status: reason === "adopted_via_site" ? "adopted" : "unavailable",
           removedAt,
@@ -75,6 +78,7 @@ export function createDogService(
   return {
     async list(input: PageInput & { state: "active" | "archived" }) {
       const page = await repository.list(input);
+      const asOf = now();
       return {
         items: page.items
           .filter(
@@ -82,7 +86,7 @@ export function createDogService(
               isDogArchived(document.data) === (input.state === "archived"),
           )
           .map((document) => ({
-            ...selectFields(document.data, DOG_LIST_FIELDS),
+            ...selectFields(readDogProfile(document.data, asOf), DOG_LIST_FIELDS),
             documentId: document.id,
             revision: document.updateTime,
           })),
@@ -92,23 +96,24 @@ export function createDogService(
     async detail(routeId: string) {
       const document = await find(routeId);
       return {
-        ...selectFields(document.data, DOG_DETAIL_FIELDS),
+        ...selectFields(readDogProfile(document.data, now()), DOG_DETAIL_FIELDS),
         documentId: document.id,
         revision: document.updateTime,
       };
     },
     async create(dog: DogInput) {
       const id = createId();
+      const asOf = now();
       const result = await repository.commit({
         kind: "create",
         id,
         data: {
-          ...dog,
+          ...dogProfileWrites(dog, asOf),
           schemaVersion: DOG_DOCUMENT_SCHEMA_VERSION,
           ...publicationMetadata(
             {},
             dog.publicationStatus,
-            now().toISOString(),
+            asOf.toISOString(),
           ),
         },
       });
@@ -120,30 +125,38 @@ export function createDogService(
       if (isDogArchived(document.data))
         throw new ApplicationError(409, "Archived dogs cannot be edited.");
       assertRevision(expected, document.updateTime);
-      const merged = dogInputSchema.parse({ ...document.data, ...patch });
+      const asOf = now();
+      const previous = readDogProfile(document.data, asOf);
+      const inputSchema = patch.idade === undefined && patch.reassessAge !== true
+        && (patch.publicationStatus !== "published" || previous.publicationStatus === "published")
+        ? dogInputWithPreservedAgeSchema : dogInputSchema;
+      const merged = inputSchema.parse({
+        ...previous,
+        ...patch,
+        ...(patch.cor !== undefined && patch.cor !== previous.cor && patch.appearanceLabel === undefined
+          ? { appearanceLabel: undefined }
+          : {}),
+      });
       const update: Record<string, unknown> = {
-        ...merged,
+        ...dogProfileWrites(merged, asOf, previous, patch.reassessAge),
+        schemaVersion: DOG_DOCUMENT_SCHEMA_VERSION,
         ...publicationMetadata(
           document.data,
           merged.publicationStatus,
-          now().toISOString(),
+          asOf.toISOString(),
         ),
       };
       if (patch.fotos) {
-        const photos = (value: unknown) =>
-          Array.isArray(value)
-            ? value.filter(
-                (photo): photo is string => typeof photo === "string",
-              )
-            : [];
-        update.retainedPhotos = [
+        const retainedPhotos = [
           ...new Set([
-            ...photos(document.data.retainedPhotos),
-            ...photos(document.data.fotos).filter(
-              (photo) => !patch.fotos?.includes(photo),
+            ...(retainedDogPhotos(document.data) ?? []),
+            ...(visibleDogPhotos(document.data) ?? []).filter(
+              (photo) => !merged.fotos.includes(photo),
             ),
           ]),
         ];
+        update.retainedPhotos = retainedPhotos;
+        update.retainedPhotoUrls = retainedPhotos;
       }
       const saved = await repository.commit({
         kind: "update",
@@ -179,7 +192,7 @@ export function createDogService(
     ) {
       const document = await find(routeId, true);
       assertRevision(expected, document.updateTime);
-      const id = document.data.id ?? document.id;
+      const id = document.data.legacyId ?? document.data.id ?? document.id;
       if (isDogArchived(document.data)) {
         if (
           document.data.archiveReason !== reason ||

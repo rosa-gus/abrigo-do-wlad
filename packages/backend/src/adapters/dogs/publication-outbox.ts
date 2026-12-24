@@ -6,6 +6,7 @@ import {
 import type { CloudflareEnv } from "../env";
 import { saveDogTombstone, deleteDogTombstone } from "./tombstone";
 import { isDogArchived } from "@abrigo/domain/dogs/archive";
+import { dogName } from "@abrigo/domain/dogs/profile";
 import { isPublished } from "@abrigo/domain/publication";
 import { updateHeroDog } from "../hero-dog/update";
 import { updateDogFeed } from "./feed";
@@ -78,8 +79,9 @@ export async function processDogPublicationOutbox(
           observedVersions.set(path, dog?.updateTime);
           if (dog && isDogArchived(dog.data) && isPublished(dog.data)
             && typeof dog.data.publishedAt === "string" && typeof dog.data.archivedAt === "string") {
+            const name = dogName(dog.data);
             await saveDogTombstone(env, {
-              id: dog.id, nome: typeof dog.data.nome === "string" ? dog.data.nome : "Cão",
+              id: dog.id, nome: typeof name === "string" ? name : "Cão",
               removedAt: dog.data.archivedAt,
               status: dog.data.archiveReason === "adopted_via_site" ? "adopted" : "unavailable",
             });

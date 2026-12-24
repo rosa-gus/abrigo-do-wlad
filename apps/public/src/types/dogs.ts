@@ -1,11 +1,5 @@
 import type { PublicDog } from "@abrigo/contracts/public";
-export const CORES_MAP: Record<string, string> = {
-  caramelo: "Caramelo (Patrimônio Nacional)",
-  pretinho: "Pretinho (Nada Básico)",
-  fiapoManga: "Fiapo de Manga (Arrepiados)",
-  peludinhos: "Peludinhos",
-  BrasilEgito: "Mistura do Brasil com Egito",
-};
+export { DOG_APPEARANCE_LABELS as CORES_MAP } from "@abrigo/contracts/entities";
 
 export const DOG_TAG_OPTIONS = [
   {

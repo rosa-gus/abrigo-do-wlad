@@ -483,14 +483,7 @@ export default function Dogs() {
       </div>
 
       <DogModal
-        dog={
-          selectedDog
-            ? {
-                ...selectedDog,
-                cor: CORES_MAP[selectedDog.cor] || selectedDog.cor,
-              }
-            : null
-        }
+        dog={selectedDog}
         isOpen={!!selectedDog}
         onClose={handleRouteClose}
       />

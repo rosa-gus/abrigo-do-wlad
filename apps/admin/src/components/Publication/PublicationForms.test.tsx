@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { expect, test, vi } from "vitest";
@@ -15,9 +15,10 @@ test("a dog draft saves missing details and publication lists the pending fields
   expect(onSubmit).not.toHaveBeenCalled();
   expect(screen.getByText(/Informe a idade para publicar/)).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Fechar" }));
+  fireEvent.change(screen.getByLabelText("Como você descreveria a aparência?"), { target: { value: "Pretinha de gala" } });
   await user.click(screen.getByRole("button", { name: "Salvar rascunho" }));
   await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
-    nome: "Nina", publicationStatus: "draft", idade: "", status: "", fotos: [],
+    nome: "Nina", publicationStatus: "draft", idade: "", status: "", fotos: [], appearanceLabel: "Pretinha de gala",
   })));
 }, 15_000);
 
