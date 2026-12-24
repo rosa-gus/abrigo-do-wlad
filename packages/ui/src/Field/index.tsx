@@ -60,7 +60,7 @@ export const Field = React.forwardRef<HTMLDivElement, FieldProps>(
             {label}
             {required && (
               <span className={styles.required} aria-hidden="true">
-                *
+                {"\u2060" /* Keep the marker attached when the label wraps. */}*
               </span>
             )}
           </label>

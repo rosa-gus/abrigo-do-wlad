@@ -7,8 +7,10 @@ import { updateHeroDog } from "./update";
 afterEach(() => vi.restoreAllMocks());
 
 const dog = {
-  nome: "Nina", idade: "2 anos", cateIdade: "adulto", sexo: "Fêmea",
-  temperamento: "Dócil", tags: [], status: "Apenas Castrado", fotos: [], cor: "caramelo",
+  schemaVersion: 3, name: "Nina", lifeStage: "adult", sex: "female",
+  temperamentSummary: "Dócil", temperamentTraits: [], vaccinationStatus: "unknown",
+  sterilizationStatus: "sterilized", photoUrls: [], appearanceFilterKey: "caramelo",
+  ageEstimate: { minMonths: 24, maxMonths: 24, estimatedOn: "2026-12-16", referenceSource: "migrationBaseline" },
 };
 
 function setup() {
@@ -37,13 +39,13 @@ test("highlight refresh selects only published dogs and stores only public field
   vi.spyOn(FirestoreRestClient.prototype, "listDocuments").mockResolvedValue([
     { id: "draft", name: "dogs/draft", data: { ...dog, publicationStatus: "draft" } },
     { id: "published", name: "dogs/published", data: {
-      ...dog, publicationStatus: "published", retainedPhotos: ["internal"], archivedBy: "private@example.test",
+      ...dog, publicationStatus: "published", retainedPhotoUrls: ["internal"], archivedBy: "private@example.test",
     } },
   ]);
   expect((await updateHeroDog(env)).status).toBe(200);
   const cached = JSON.parse(values.get("hero-dog")!);
   expect(cached.id).toBe("published");
   expect(cached.publicSlug).toBe("nina");
-  expect(cached.retainedPhotos).toBeUndefined();
+  expect(cached.retainedPhotoUrls).toBeUndefined();
   expect(cached.archivedBy).toBeUndefined();
 });

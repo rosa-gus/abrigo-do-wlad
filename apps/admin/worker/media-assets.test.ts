@@ -74,11 +74,11 @@ function repository() {
 
 test("media and dog writes share a single atomic commit and preserve retained references", async () => {
   const fixture = repository();
-  await commitDogMediaMutation(env, { kind: "create", id: "dog-a", data: { fotos: [image] } }, fixture.store);
+  await commitDogMediaMutation(env, { kind: "create", id: "dog-a", data: { schemaVersion: 3, photoUrls: [image] } }, fixture.store);
   const path = await mediaAssetPath(publicId);
   assert.deepEqual(fixture.documents.get(path)?.data.referencedBy, ["dogs/dog-a"]);
   const dog = fixture.documents.get("dogs/dog-a")!;
-  await commitDogMediaMutation(env, { kind: "update", document: dog, data: { fotos: [], retainedPhotos: [image] } }, fixture.store);
+  await commitDogMediaMutation(env, { kind: "update", document: dog, data: { photoUrls: [], retainedPhotoUrls: [image] } }, fixture.store);
   assert.deepEqual(fixture.documents.get(path)?.data.referencedBy, ["dogs/dog-a"]);
   await commitDogMediaMutation(env, { kind: "delete", document: fixture.documents.get("dogs/dog-a")! }, fixture.store);
   assert.deepEqual(fixture.documents.get(path)?.data.referencedBy, []);
@@ -89,18 +89,18 @@ test("Firestore FAILED_PRECONDITION HTTP400 is surfaced as a media concurrency c
   fixture.onCommit(async () => {
     throw new FirestoreRestError("changed", 400, { error: { status: "FAILED_PRECONDITION" } });
   });
-  await assert.rejects(() => commitDogMediaMutation(env, { kind: "create", id: "dog-a", data: { fotos: [image] } }, fixture.store),
+  await assert.rejects(() => commitDogMediaMutation(env, { kind: "create", id: "dog-a", data: { schemaVersion: 3, photoUrls: [image] } }, fixture.store),
     (error: unknown) => error instanceof Error && "status" in error && error.status === 409);
   assert.equal(fixture.documents.has("dogs/dog-a"), false);
 });
 
 test("a dog changed after the route read returns 412 without changing its media references", async () => {
   const fixture = repository();
-  await commitDogMediaMutation(env, { kind: "create", id: "dog-a", data: { fotos: [image] } }, fixture.store);
+  await commitDogMediaMutation(env, { kind: "create", id: "dog-a", data: { schemaVersion: 3, photoUrls: [image] } }, fixture.store);
   const observed = fixture.documents.get("dogs/dog-a")!;
-  fixture.put("dogs/dog-a", { fotos: [image], nome: "Edited by another user" });
+  fixture.put("dogs/dog-a", { photoUrls: [image], nome: "Edited by another user" });
   await assert.rejects(
-    () => commitDogMediaMutation(env, { kind: "update", document: observed, data: { fotos: [], retainedPhotos: [image] } }, fixture.store),
+    () => commitDogMediaMutation(env, { kind: "update", document: observed, data: { photoUrls: [], retainedPhotoUrls: [image] } }, fixture.store),
     (error: unknown) => error instanceof Error && "status" in error && error.status === 412,
   );
   assert.equal(fixture.documents.get("dogs/dog-a")?.data.nome, "Edited by another user");
@@ -112,11 +112,11 @@ test("a link committed after deletion inventory defeats the deletion CAS", async
   let destroyed = false;
   fixture.onInventory(async () => {
     fixture.onInventory(undefined);
-    await commitDogMediaMutation(env, { kind: "create", id: "dog-a", data: { fotos: [image] } }, fixture.store);
+    await commitDogMediaMutation(env, { kind: "create", id: "dog-a", data: { schemaVersion: 3, photoUrls: [image] } }, fixture.store);
   });
   await assert.rejects(() => deleteManagedMedia(env, image, fixture.store, async () => { destroyed = true; }), /references changed/);
   assert.equal(destroyed, false);
-  assert.deepEqual(fixture.documents.get("dogs/dog-a")?.data.fotos, [image]);
+  assert.deepEqual(fixture.documents.get("dogs/dog-a")?.data.photoUrls, [image]);
   assert.equal(fixture.documents.get(await mediaAssetPath(publicId))?.data.state, "ready");
 });
 
@@ -129,7 +129,7 @@ test("a deletion committed after link reads defeats the entire dog/link commit",
     fixture.onCommit(undefined);
     await deleteManagedMedia(env, image, fixture.store, async () => {});
   });
-  await assert.rejects(() => commitDogMediaMutation(env, { kind: "create", id: "dog-a", data: { fotos: [image] } }, fixture.store), /Dog or image changed/);
+  await assert.rejects(() => commitDogMediaMutation(env, { kind: "create", id: "dog-a", data: { schemaVersion: 3, photoUrls: [image] } }, fixture.store), /Dog or image changed/);
   assert.equal(fixture.documents.has("dogs/dog-a"), false);
   assert.equal(fixture.documents.get(path)?.data.state, "deleted");
 });
@@ -141,7 +141,7 @@ test("lazy legacy registration cannot recreate a deleted asset after reading it 
     fixture.onCommit(undefined);
     await deleteManagedMedia(env, image, fixture.store, async () => {});
   });
-  await assert.rejects(() => commitDogMediaMutation(env, { kind: "create", id: "dog-a", data: { fotos: [image] } }, fixture.store), /Dog or image changed/);
+  await assert.rejects(() => commitDogMediaMutation(env, { kind: "create", id: "dog-a", data: { schemaVersion: 3, photoUrls: [image] } }, fixture.store), /Dog or image changed/);
   assert.equal(fixture.documents.has("dogs/dog-a"), false);
   assert.equal(fixture.documents.get(await mediaAssetPath(publicId))?.data.state, "deleted");
 });
@@ -152,7 +152,7 @@ test("failed external deletion remains deleting and retry is safe and idempotent
   let calls = 0;
   await assert.rejects(() => deleteManagedMedia(env, image, fixture.store, async () => { calls++; throw new Error("network"); }), /network/);
   assert.equal(fixture.documents.get(path)?.data.state, "deleting");
-  await assert.rejects(() => commitDogMediaMutation(env, { kind: "create", id: "dog-a", data: { fotos: [image] } }, fixture.store), /being deleted/);
+  await assert.rejects(() => commitDogMediaMutation(env, { kind: "create", id: "dog-a", data: { schemaVersion: 3, photoUrls: [image] } }, fixture.store), /being deleted/);
   await deleteManagedMedia(env, image, fixture.store, async () => { calls++; });
   await deleteManagedMedia(env, image, fixture.store, async () => { calls++; });
   assert.equal(calls, 2);
@@ -161,7 +161,7 @@ test("failed external deletion remains deleting and retry is safe and idempotent
 
 test("legacy inventory prevents deleting photos absent from the registry", async () => {
   const fixture = repository();
-  fixture.put("dogs/legacy", { fotos: [], retainedPhotos: [image] });
+  fixture.put("dogs/legacy", { schemaVersion: 2, photoUrls: [], retainedPhotoUrls: [image] });
   await assert.rejects(() => deleteManagedMedia(env, image, fixture.store, async () => assert.fail("must not destroy")), /linked to a dog/);
 });
 
@@ -194,8 +194,8 @@ test("crash after external deletion leaves a resumable tombstone", async () => {
 test("external legacy URLs stay usable and cannot be deleted through managed media", async () => {
   const fixture = repository();
   const external = "https://legacy.example.test/dog.jpg";
-  await commitDogMediaMutation(env, { kind: "create", id: "legacy", data: { fotos: [external] } }, fixture.store);
-  assert.deepEqual(fixture.documents.get("dogs/legacy")?.data.fotos, [external]);
+  await commitDogMediaMutation(env, { kind: "create", id: "legacy", data: { schemaVersion: 3, photoUrls: [external] } }, fixture.store);
+  assert.deepEqual(fixture.documents.get("dogs/legacy")?.data.photoUrls, [external]);
   assert.equal([...fixture.documents.keys()].some(path => path.startsWith("media_assets/")), false);
   await assert.rejects(() => deleteManagedMedia(env, external, fixture.store), /Invalid managed/);
 });

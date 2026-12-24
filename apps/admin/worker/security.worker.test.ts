@@ -105,7 +105,7 @@ describe("admin security in workerd with real Access signature verification", ()
   });
 
   it.each([
-    ["GET", "/api/admin/dog-identity-inventory"], ["GET", "/api/admin/audit-log"],
+    ["GET", "/api/admin/audit-log"],
     ["GET", "/api/admin/system-keys"], ["POST", "/api/admin/system-keys/rotate"],
     ["GET", "/api/admin/migrations"], ["POST", "/api/admin/migrations/plan"],
     ["POST", "/api/admin/migrations/apply"], ["PUT", "/api/admin/notifications"],

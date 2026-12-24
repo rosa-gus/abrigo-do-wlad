@@ -61,7 +61,7 @@ emulatorTest("Firestore emulator atomically rejects dog+asset when deletion wins
     }
     return realCommit(writes);
   };
-  await assert.rejects(() => commitDogMediaMutation(env, { kind: "create", id: "dog-a", data: { fotos: [image] } }, client), /changed/);
+  await assert.rejects(() => commitDogMediaMutation(env, { kind: "create", id: "dog-a", data: { schemaVersion: 3, photoUrls: [image] } }, client), /changed/);
   assert.equal(await client.getDocument("dogs/dog-a"), null);
   const asset = await client.getDocument(path);
   assert.equal(asset?.data.state, "deleted");
@@ -80,7 +80,7 @@ emulatorTest("Firestore emulator rejects deletion when a link commits after inve
     const documents = await realList<T>(collection, options);
     if (intercept && collection === "dogs") {
       intercept = false;
-      await commitDogMediaMutation(env, { kind: "create", id: "dog-a", data: { fotos: [image] } }, client);
+      await commitDogMediaMutation(env, { kind: "create", id: "dog-a", data: { schemaVersion: 3, photoUrls: [image] } }, client);
     }
     return documents;
   };

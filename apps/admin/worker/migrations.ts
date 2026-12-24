@@ -60,6 +60,9 @@ export async function handleMigrations(
     console.error(JSON.stringify({ event: "admin.migration.failed", project: env.FIREBASE_PROJECT_ID,
       actor: identity.email, operation, reason: checksumMismatch ? "checksum_mismatch" : missingDefinition ? "missing_definition"
         : locked ? "lock_busy" : error instanceof Error ? error.name : "UnknownError", code }));
+    if (code === "DOG_LEGACY_CLEANUP_BLOCKED" && error instanceof Error) {
+      return json(409, { error: error.message });
+    }
     return json(locked || conflict || checksumMismatch || missingDefinition ? 409 : 503, { error: locked || conflict
       ? "Outra execução está usando a trava do banco. Aguarde e tente retomar."
       : checksumMismatch || missingDefinition ? "O histórico diverge das definições deste deploy. Publique a versão correta antes de continuar."

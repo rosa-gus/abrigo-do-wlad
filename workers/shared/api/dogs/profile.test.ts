@@ -33,7 +33,7 @@ function dog(id = "dog-1"): PublicDog {
 
 function feed(dogs: PublicDog[], generatedAt = "2026-08-28T14:00:00.000Z"): DogFeed {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     version: "2026-08-28",
     generatedAt,
     dogs,

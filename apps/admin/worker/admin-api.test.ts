@@ -108,7 +108,7 @@ afterEach(() => vi.restoreAllMocks());
 
 test("an older writer cannot delete media whose references may use a newer schema", async () => {
   const list = vi.spyOn(FirestoreRestClient.prototype, "listDocuments").mockResolvedValue([{
-    id: "dog-1", name: "dogs/dog-1", updateTime: TEST_REVISION, data: { schemaVersion: 3, photos: [linkedImage] },
+    id: "dog-1", name: "dogs/dog-1", updateTime: TEST_REVISION, data: { schemaVersion: 4, photos: [linkedImage] },
   }]);
   const fetcher = vi.spyOn(globalThis, "fetch");
   try {
@@ -121,7 +121,7 @@ test("an older writer cannot delete media whose references may use a newer schem
   } finally { list.mockRestore(); fetcher.mockRestore(); }
 });
 
-for (const field of ["fotos", "retainedPhotos"]) {
+for (const field of ["photoUrls", "retainedPhotoUrls"]) {
   test.each([
     linkedImage,
     `${linkedImage}?variant=1`,
@@ -137,7 +137,7 @@ for (const field of ["fotos", "retainedPhotos"]) {
       const list = vi.spyOn(FirestoreRestClient.prototype, "listDocuments").mockResolvedValue([{
         id: "dog-1",
         name: "projects/test-project/databases/(default)/documents/dogs/dog-1",
-        data: { [field]: [storedUrl] },
+        data: { schemaVersion: 2, photoUrls: [], [field]: [storedUrl] },
       }]);
       const fetcher = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Must not delete linked media"));
       try {
@@ -163,7 +163,7 @@ test("media deletion still removes unlinked images in the managed folder", async
   const list = vi.spyOn(FirestoreRestClient.prototype, "listDocuments").mockResolvedValue([{
     id: "dog-1",
     name: "projects/test-project/databases/(default)/documents/dogs/dog-1",
-    data: { fotos: [linkedImage, "https://example.test/legacy.jpg"], retainedPhotos: [null] },
+    data: { schemaVersion: 2, photoUrls: [linkedImage, "https://example.test/legacy.jpg"], retainedPhotoUrls: [null] },
   }]);
   const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ result: "ok" }));
   try {
@@ -277,12 +277,12 @@ test("admin API rejects state changes without a same-origin Origin header", asyn
 });
 
 test("admin API rejects permanent deletion of published dogs", async () => {
-  const find = vi.spyOn(FirestoreRestClient.prototype, "findDocumentsByField").mockResolvedValue([{
-    id: "dog-1", name: "dogs/dog-1", updateTime: TEST_REVISION, data: { publicationStatus: "published" },
-  }]);
+  const find = vi.spyOn(FirestoreRestClient.prototype, "getDocument").mockResolvedValue({
+    id: "dog-1", name: "dogs/dog-1", updateTime: TEST_REVISION, data: { schemaVersion: 2, publicationStatus: "published" },
+  });
   try {
     const response = await handleAdminApi(
-      new Request("https://admin.example.test/api/admin/dogs/123", {
+      new Request("https://admin.example.test/api/admin/dogs/doc%3Adog-1", {
         method: "DELETE", headers: { Origin: "https://admin.example.test", "If-Match": `"${TEST_REVISION}"` },
       }), env, identity, keyDependencies(),
     );
@@ -365,7 +365,7 @@ test("admin API records successful mutations without request payloads", async ()
 
 test("dog updates reject more than six photos before accessing Firestore", async () => {
   const response = await handleAdminApi(
-    new Request("https://admin.example.test/api/admin/dogs/123", {
+    new Request("https://admin.example.test/api/admin/dogs/doc%3Adog-1", {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
@@ -391,7 +391,7 @@ test("dog updates reject more than six photos before accessing Firestore", async
 
 test("dog updates reject more than five tags before accessing Firestore", async () => {
   const response = await handleAdminApi(
-    new Request("https://admin.example.test/api/admin/dogs/123", {
+    new Request("https://admin.example.test/api/admin/dogs/doc%3Adog-1", {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
@@ -414,7 +414,7 @@ test("dog updates reject more than five tags before accessing Firestore", async 
 
 test("dog updates reject temperament longer than 80 characters before accessing Firestore", async () => {
   const response = await handleAdminApi(
-    new Request("https://admin.example.test/api/admin/dogs/123", {
+    new Request("https://admin.example.test/api/admin/dogs/doc%3Adog-1", {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
@@ -435,7 +435,7 @@ test("dog updates reject temperament longer than 80 characters before accessing 
 
 test("dog updates reject free-form ages before accessing Firestore", async () => {
   const response = await handleAdminApi(
-    new Request("https://admin.example.test/api/admin/dogs/123", {
+    new Request("https://admin.example.test/api/admin/dogs/doc%3Adog-1", {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
@@ -457,7 +457,7 @@ test("dog updates reject free-form ages before accessing Firestore", async () =>
 test("dog updates reject removed health statuses before accessing Firestore", async () => {
   for (const status of ["Adotado", "Em tratamento", "Vacinado", "Castrado"]) {
     const response = await handleAdminApi(
-      new Request("https://admin.example.test/api/admin/dogs/123", {
+      new Request("https://admin.example.test/api/admin/dogs/doc%3Adog-1", {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -771,8 +771,10 @@ test("developer identities can remove the admin notification", async () => {
 });
 
 const completeDog = {
-  nome: "Nina", idade: "2 anos", cateIdade: "adulto", sexo: "Fêmea",
-  temperamento: "Dócil", tags: [], status: "Apenas Castrado", cor: "caramelo", fotos: [],
+  name: "Nina", lifeStage: "adult", sex: "female", temperamentSummary: "Dócil",
+  temperamentTraits: [], vaccinationStatus: "unknown", sterilizationStatus: "sterilized", photoUrls: [],
+  appearanceLabel: "Caramelo", appearanceFilterKey: "caramelo", schemaVersion: 2,
+  ageEstimate: { minMonths: 24, maxMonths: 24, estimatedOn: "2026-12-16", referenceSource: "migrationBaseline" },
 };
 function publicationRequest(path: string, method: string, body?: unknown) {
   return new Request(`https://admin.example.test/api/admin/${path}`, {
@@ -788,26 +790,75 @@ test("new dog drafts persist partial fields and default to internal visibility",
     assert.equal(response.status, 201);
     const saved = create.mock.calls[0][1];
     assert.equal(saved.publicationStatus, "draft");
-    assert.equal(saved.schemaVersion, 2);
+    assert.equal(saved.schemaVersion, 3);
     assert.equal(saved.name, "Nina");
     assert.equal(saved.ageEstimate, null);
-    assert.equal(saved.status, "");
-    assert.equal(saved.idade, "");
+    assert.equal(saved.status, undefined);
+    assert.equal(saved.idade, undefined);
     assert.equal(saved.publishedAt, undefined);
     assert.ok(saved.updatedAt);
   } finally { create.mockRestore(); }
 });
 
+test("a new dog can use a selected date as its age reference", async () => {
+  const create = vi.spyOn(FirestoreRestClient.prototype, "createDocument").mockResolvedValue({ id: "dog-1" });
+  const response = await handleAdminApi(publicationRequest("dogs", "POST", {
+    nome: "Nina", idade: "2-5 anos", ageEstimatedOn: "2025-05-17",
+  }), env, identity, keyDependencies());
+
+  assert.equal(response.status, 201);
+  const saved = create.mock.calls[0][1];
+  assert.deepEqual(saved.ageEstimate, {
+    minMonths: 24, maxMonths: 60, estimatedOn: "2025-05-17", referenceSource: "recorded",
+  });
+  assert.equal(saved.ageEstimatedOn, undefined);
+});
+
 test.each([
-  [{ nome: "Nina", publicationStatus: "draft" }, { publicationStatus: "published" }],
+  { nome: "Nina", idade: "2 anos", ageEstimatedOn: "2026-02-30" },
+  { nome: "Nina", ageEstimatedOn: "2026-12-16" },
+])("rejects an invalid age reference before writing a new dog", async input => {
+  const create = vi.spyOn(FirestoreRestClient.prototype, "createDocument");
+  const response = await handleAdminApi(publicationRequest("dogs", "POST", input), env, identity, keyDependencies());
+  assert.equal(response.status, 400);
+  assert.equal(create.mock.calls.length, 0);
+});
+
+test.each([
+  { patch: { nome: "Nina atualizada" }, estimate: completeDog.ageEstimate },
+  { patch: { ageEstimatedOn: "2026-12-16" }, estimate: completeDog.ageEstimate },
+  {
+    patch: { ageEstimatedOn: "2026-10-10" },
+    estimate: { ...completeDog.ageEstimate, estimatedOn: "2026-10-10", referenceSource: "recorded" },
+  },
+  {
+    patch: { idade: "3 anos", ageEstimatedOn: "2026-12-16" },
+    estimate: { ...completeDog.ageEstimate, minMonths: 36, maxMonths: 36, referenceSource: "recorded" },
+  },
+])("updates an age estimate only when the date or range changes ($patch)", async ({ patch, estimate }) => {
+  vi.spyOn(FirestoreRestClient.prototype, "getDocument").mockResolvedValue({
+    id: "dog-1", name: "dogs/dog-1", updateTime: TEST_REVISION,
+    data: { ...completeDog, publicationStatus: "draft" },
+  });
+  const update = vi.spyOn(FirestoreRestClient.prototype, "updateDocument").mockResolvedValue({});
+  const response = await handleAdminApi(publicationRequest("dogs/doc%3Adog-1", "PATCH", patch), env, identity, keyDependencies());
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(update.mock.calls[0][1].ageEstimate, estimate);
+  assert.equal(update.mock.calls[0][1].ageEstimatedOn, undefined);
+  assert.deepEqual(update.mock.calls[0][2], { expectedUpdateTime: TEST_REVISION });
+});
+
+test.each([
+  [{ name: "Nina", schemaVersion: 2, publicationStatus: "draft" }, { publicationStatus: "published" }],
   [{ ...completeDog, publicationStatus: "published" }, { idade: "" }],
 ])("publication and published edits validate the entire resulting dog", async (stored, patch) => {
-  const find = vi.spyOn(FirestoreRestClient.prototype, "findDocumentsByField").mockResolvedValue([{
+  const find = vi.spyOn(FirestoreRestClient.prototype, "getDocument").mockResolvedValue({
     id: "dog-1", name: "dogs/dog-1", updateTime: TEST_REVISION, data: stored,
-  }]);
+  });
   const update = vi.spyOn(FirestoreRestClient.prototype, "updateDocument").mockResolvedValue({});
   try {
-    const response = await handleAdminApi(publicationRequest("dogs/123", "PATCH", patch), env, identity, keyDependencies());
+    const response = await handleAdminApi(publicationRequest("dogs/doc%3Adog-1", "PATCH", patch), env, identity, keyDependencies());
     assert.equal(response.status, 400);
     assert.equal(update.mock.calls.length, 0);
   } finally { find.mockRestore(); update.mockRestore(); }
@@ -815,12 +866,12 @@ test.each([
 
 test("publishing a complete draft sets its first-publication timestamp and a write precondition", async () => {
   const updateTime = "2026-11-01T12:00:00.000Z";
-  const find = vi.spyOn(FirestoreRestClient.prototype, "findDocumentsByField").mockResolvedValue([{
+  const find = vi.spyOn(FirestoreRestClient.prototype, "getDocument").mockResolvedValue({
     id: "dog-1", name: "dogs/dog-1", updateTime, data: { ...completeDog, publicationStatus: "draft" },
-  }]);
+  });
   const update = vi.spyOn(FirestoreRestClient.prototype, "updateDocument").mockResolvedValue({});
   try {
-    const response = await handleAdminApi(publicationRequest("dogs/123", "PATCH", { publicationStatus: "published" }), env, identity, keyDependencies());
+    const response = await handleAdminApi(publicationRequest("dogs/doc%3Adog-1", "PATCH", { publicationStatus: "published" }), env, identity, keyDependencies());
     assert.equal(response.status, 200);
     assert.equal(update.mock.calls[0][1].publicationStatus, "published");
     assert.ok(update.mock.calls[0][1].publishedAt);
@@ -829,16 +880,18 @@ test("publishing a complete draft sets its first-publication timestamp and a wri
 });
 
 test("unpublishing preserves photos and does not archive or count an adoption", async () => {
-  const find = vi.spyOn(FirestoreRestClient.prototype, "findDocumentsByField").mockResolvedValue([{
+  const find = vi.spyOn(FirestoreRestClient.prototype, "getDocument").mockResolvedValue({
     id: "dog-1", name: "dogs/dog-1", updateTime: TEST_REVISION, data: { ...completeDog, publicationStatus: "published", publishedAt: "2026-11-01T12:00:00.000Z" },
-  }]);
+  });
   const update = vi.spyOn(FirestoreRestClient.prototype, "updateDocument").mockResolvedValue({});
   try {
-    const response = await handleAdminApi(publicationRequest("dogs/123", "PATCH", { publicationStatus: "draft", idade: "" }), env, identity, keyDependencies());
+    const response = await handleAdminApi(publicationRequest("dogs/doc%3Adog-1", "PATCH", { publicationStatus: "draft", idade: "" }), env, identity, keyDependencies());
     assert.equal(response.status, 200);
     const saved = update.mock.calls[0][1];
     assert.equal(saved.publicationStatus, "draft");
-    assert.deepEqual(saved.fotos, []);
+    assert.deepEqual(saved.photoUrls, []);
+    assert.equal(saved.schemaVersion, undefined);
+    assert.equal(saved.fotos, undefined);
     assert.equal(saved.archivedAt, undefined);
     assert.equal(saved.purgeAfter, undefined);
     assert.equal(saved.adoptionCountedAt, undefined);
@@ -846,12 +899,12 @@ test("unpublishing preserves photos and does not archive or count an adoption", 
 });
 
 test("restoring an archived dog always returns it as a draft", async () => {
-  const find = vi.spyOn(FirestoreRestClient.prototype, "findDocumentsByField").mockResolvedValue([{
+  const find = vi.spyOn(FirestoreRestClient.prototype, "getDocument").mockResolvedValue({
     id: "dog-1", name: "dogs/dog-1", updateTime: TEST_REVISION, data: { ...completeDog, archivedAt: "2026-11-01T12:00:00.000Z", publicationStatus: "published" },
-  }]);
+  });
   const update = vi.spyOn(FirestoreRestClient.prototype, "updateDocument").mockResolvedValue({});
   try {
-    const response = await handleAdminApi(publicationRequest("dogs/123/restore", "POST"), env, identity, keyDependencies());
+    const response = await handleAdminApi(publicationRequest("dogs/doc%3Adog-1/restore", "POST"), env, identity, keyDependencies());
     assert.equal(response.status, 200);
     assert.equal(update.mock.calls[0][1].publicationStatus, "draft");
     assert.equal(update.mock.calls[0][1].purgeAfter, null);
@@ -859,13 +912,13 @@ test("restoring an archived dog always returns it as a draft", async () => {
 });
 
 test.each([undefined, "2026-11-01T00:00:00.000Z"])("archiving a draft does not expose its unpublished name (publishedAt %s)", async publishedAt => {
-  const find = vi.spyOn(FirestoreRestClient.prototype, "findDocumentsByField").mockResolvedValue([{
-    id: "dog-1", name: "dogs/dog-1", updateTime: TEST_REVISION, data: { nome: "Nome interno", publicationStatus: "draft", publishedAt },
-  }]);
+  const find = vi.spyOn(FirestoreRestClient.prototype, "getDocument").mockResolvedValue({
+    id: "dog-1", name: "dogs/dog-1", updateTime: TEST_REVISION, data: { name: "Nome interno", schemaVersion: 2, publicationStatus: "draft", publishedAt },
+  });
   const update = vi.spyOn(FirestoreRestClient.prototype, "updateDocument").mockResolvedValue({});
   const saveDogTombstone = vi.fn();
   try {
-    const response = await handleAdminApi(publicationRequest("dogs/123/archive", "POST", { reason: "other" }), env, identity, keyDependencies({ saveDogTombstone }));
+    const response = await handleAdminApi(publicationRequest("dogs/doc%3Adog-1/archive", "POST", { reason: "other" }), env, identity, keyDependencies({ saveDogTombstone }));
     assert.equal(response.status, 200);
     assert.equal(saveDogTombstone.mock.calls.length, 0);
   } finally { find.mockRestore(); update.mockRestore(); }
@@ -873,12 +926,12 @@ test.each([undefined, "2026-11-01T00:00:00.000Z"])("archiving a draft does not e
 
 test("draft deletion requires the read document version", async () => {
   const updateTime = "2026-11-01T12:00:00.000Z";
-  const find = vi.spyOn(FirestoreRestClient.prototype, "findDocumentsByField").mockResolvedValue([{
-    id: "dog-1", name: "dogs/dog-1", updateTime, data: { nome: "Nina", publicationStatus: "draft" },
-  }]);
+  const find = vi.spyOn(FirestoreRestClient.prototype, "getDocument").mockResolvedValue({
+    id: "dog-1", name: "dogs/dog-1", updateTime, data: { name: "Nina", schemaVersion: 2, publicationStatus: "draft" },
+  });
   const remove = vi.spyOn(FirestoreRestClient.prototype, "deleteDocumentsIfUnchanged").mockResolvedValue({ deleted: 1 });
   try {
-    const response = await handleAdminApi(publicationRequest("dogs/123", "DELETE"), env, identity, keyDependencies());
+    const response = await handleAdminApi(publicationRequest("dogs/doc%3Adog-1", "DELETE"), env, identity, keyDependencies());
     assert.equal(response.status, 204);
     assert.deepEqual(remove.mock.calls[0][0], [{ name: "dogs/dog-1", updateTime }]);
   } finally { find.mockRestore(); remove.mockRestore(); }
@@ -901,25 +954,25 @@ test("recycle points accept partial drafts but reject incomplete publication", a
   } finally { create.mockRestore(); get.mockRestore(); update.mockRestore(); }
 });
 
-test.each(["dogs/123", "recycle-points/point-1"])("an older writer cannot mutate newer document versions at %s", async path => {
-  const schemaVersion = path.startsWith("dogs/") ? 3 : 2;
+test.each(["dogs/doc%3Adog-1", "recycle-points/point-1"])("an older writer cannot mutate newer document versions at %s", async path => {
+  const schemaVersion = path.startsWith("dogs/") ? 4 : 2;
   const stored = { id: "record", name: "record", data: { ...completeDog, schemaVersion, publicationStatus: "draft" } };
-  const find = vi.spyOn(FirestoreRestClient.prototype, "findDocumentsByField").mockResolvedValue([stored]);
   const get = vi.spyOn(FirestoreRestClient.prototype, "getDocument").mockResolvedValue(stored);
   const update = vi.spyOn(FirestoreRestClient.prototype, "updateDocument").mockResolvedValue({});
   try {
     const response = await handleAdminApi(publicationRequest(path, "PATCH", { publicationStatus: "published" }), env, identity, keyDependencies());
     assert.equal(response.status, 409);
     assert.equal(update.mock.calls.length, 0);
-  } finally { find.mockRestore(); get.mockRestore(); update.mockRestore(); }
+  } finally { get.mockRestore(); update.mockRestore(); }
 });
 
-test.each(["dogs/123", "recycle-points/point-1"])("stale editors cannot republish %s after another editor unpublishes it", async path => {
+test.each(["dogs/doc%3Adog-1", "recycle-points/point-1"])("stale editors cannot republish %s after another editor unpublishes it", async path => {
   const stored = {
     id: "record", name: "record", updateTime: "2026-11-02T00:00:00.000Z",
-    data: { ...completeDog, name: "Mercado", zone: "Centro", neighborhood: "Vila", address: "Rua 1", publicationStatus: "draft" },
+    data: path.startsWith("dogs/")
+      ? { ...completeDog, publicationStatus: "draft" }
+      : { name: "Mercado", zone: "Centro", neighborhood: "Vila", address: "Rua 1", publicationStatus: "draft", schemaVersion: 1 },
   };
-  const find = vi.spyOn(FirestoreRestClient.prototype, "findDocumentsByField").mockResolvedValue([stored]);
   const get = vi.spyOn(FirestoreRestClient.prototype, "getDocument").mockResolvedValue(stored);
   const update = vi.spyOn(FirestoreRestClient.prototype, "updateDocument").mockResolvedValue({});
   try {
@@ -928,5 +981,5 @@ test.each(["dogs/123", "recycle-points/point-1"])("stale editors cannot republis
     }), env, identity, keyDependencies());
     assert.equal(response.status, 412);
     assert.equal(update.mock.calls.length, 0);
-  } finally { find.mockRestore(); get.mockRestore(); update.mockRestore(); }
+  } finally { get.mockRestore(); update.mockRestore(); }
 });

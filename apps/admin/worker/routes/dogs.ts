@@ -7,7 +7,6 @@ import type { AdminRouteContext } from "./context";
 const archiveSchema = z.object({ reason: z.enum(["adopted_via_site", "other"]) });
 export async function routeDogs({ request, route, services, identity }: AdminRouteContext): Promise<Response> {
   const dogs = services.dogs;
-  if (route.id === "identityInventory") return jsonResponse(200, await dogs.inventory());
   if (route.id === "dogs") {
     if (request.method === "GET") {
       const state = new URL(request.url).searchParams.get("state") ?? "active";

@@ -8,7 +8,6 @@ export interface DogRepository {
   commit(mutation: DogMediaMutation): Promise<WriteResult>;
   archive(document: VersionedDocument, data: Record<string, unknown>, incrementAdoptions: boolean): Promise<void>;
   restore(document: VersionedDocument, data: Record<string, unknown>): Promise<void>;
-  inventory(): Promise<VersionedDocument[]>;
 }
 export interface DogProjection {
   refreshFeed(): void;

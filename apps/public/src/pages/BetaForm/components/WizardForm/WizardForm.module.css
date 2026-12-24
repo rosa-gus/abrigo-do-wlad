@@ -178,7 +178,7 @@
   color: var(--text-primary);
 }
 
-.field input,
+.field input:not([type="checkbox"]),
 .field textarea {
   padding: 0.75rem 1rem;
   border: 1px solid var(--border);
@@ -192,7 +192,7 @@
   box-sizing: border-box;
 }
 
-.field input:focus,
+.field input:not([type="checkbox"]):focus,
 .field textarea:focus {
   outline: none;
   border-color: var(--primary);
@@ -215,12 +215,12 @@
   border-color: var(--error);
 }
 
-.fieldError input,
+.fieldError input:not([type="checkbox"]),
 .fieldError textarea {
   border-color: var(--error);
 }
 
-.fieldError input:focus,
+.fieldError input:not([type="checkbox"]):focus,
 .fieldError textarea:focus {
   box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
 }

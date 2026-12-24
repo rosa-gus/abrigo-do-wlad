@@ -50,7 +50,7 @@ for (const mutation of mutations) {
   for (const [label, expected, status] of [["missing", undefined, 428], ["stale", oldRevision, 412]] as const) {
     test(`${mutation.method} ${mutation.path} rejects ${label} revision without changing data`, async () => {
       vi.spyOn(FirestoreRestClient.prototype, "getDocument").mockResolvedValue(doc("resource", {
-        nome: "Original", name: "Original", publicationStatus: "draft", schemaVersion: 1,
+        name: "Original", publicationStatus: "draft", schemaVersion: mutation.path.startsWith("dogs/") ? 2 : 1,
         submittedAt: "2026-11-01T12:00:00Z", expiresAt: "2026-12-01T12:00:00Z", status: "pending",
       }));
       const update = vi.spyOn(FirestoreRestClient.prototype, "updateDocument");

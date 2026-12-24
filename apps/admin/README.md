@@ -221,7 +221,7 @@ Ausência ou valor inválido mantém a tarefa desativada. A exclusão usa a vers
 do documento lida na consulta para impedir que uma restauração concorrente seja
 apagada. As imagens no Cloudinary permanecem armazenadas após a limpeza do
 documento.
-Fotos retiradas do cadastro permanecem registradas em `retainedPhotos`. O
+Fotos retiradas do cadastro permanecem registradas em `retainedPhotoUrls`. O
 endpoint de mídia recusa a exclusão de imagens ligadas a qualquer cão.
 
 ## Publicação
@@ -240,7 +240,8 @@ não inclui migração ou recontagem de dados anteriores.
 Esta entrega usa o executor versionado de migrações do Firestore. A primeira
 migração, `0001-publication-status`, preserva os status explícitos, publica os
 registros legados sem status e introduz `schemaVersion: 1` em cães e pontos.
-Novos cadastros já recebem essa versão; não há renomeação de campos nesta etapa.
+Novos cadastros de cães recebem a versão atual do schema. O histórico da
+evolução dos campos está em [Migrações do Firestore](../../docs/firestore-migrations.md).
 
 Usuários com papel `developer` podem executar pelo próprio painel em **Opções de
 desenvolvedor → Migrações de dados**. Confira o projeto, simule e confirme
@@ -259,10 +260,8 @@ escreve dados. A execução usa histórico, trava, lotes e retomada após falhas
 Consulte [Migrações do Firestore](../../docs/firestore-migrations.md) para os
 comandos `status`, `--to`, `--rescan`, e o processo para futuras mudanças de esquema.
 
-Durante a atualização, pause a edição de fichas, execute a migração, publique
-as regras do Firestore (pontos também recusam leitura direta), atualize público
-e cron e, por último, o admin. Não habilite o novo admin com Workers públicos
-antigos: eles não conhecem rascunhos. A migração e o deploy não são automáticos.
+A ordem de publicação dos Workers e da aplicação dos dados é descrita em
+[Migrações do Firestore](../../docs/firestore-migrations.md).
 
 A configuração está em [`wrangler.jsonc`](wrangler.jsonc). Os requisitos de IAM,
 índices, TTL e compatibilidade entre versões estão na

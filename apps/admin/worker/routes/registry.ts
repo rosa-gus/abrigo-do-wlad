@@ -24,7 +24,6 @@ export const ADMIN_ROUTES = [
   { id: "recyclePoints", path: "/api/admin/recycle-points", methods: { GET: operation("content.read"), POST: operation("content.manage", "recycle-point.created", "recycle_points") } },
   { id: "recyclePoint", path: "/api/admin/recycle-points/:id", methods: { GET: operation("content.read"), PATCH: operation("content.manage", "recycle-point.updated", "recycle_points/:id"), DELETE: operation("content.manage", "recycle-point.deleted", "recycle_points/:id") } },
   { id: "settings", path: "/api/admin/system/settings", methods: { GET: operation("content.read"), PATCH: operation("availability.manage", "adoption.availability.updated", "system/settings") } },
-  { id: "identityInventory", path: "/api/admin/dog-identity-inventory", methods: { GET: operation("identity.inspect") } },
   { id: "auditLog", path: "/api/admin/audit-log", methods: { GET: operation("audit.read") } },
   { id: "systemKeys", path: "/api/admin/system-keys", methods: { GET: operation("keys.manage") } },
   { id: "rotateKey", path: "/api/admin/system-keys/rotate", methods: { POST: operation("keys.manage", "system-key.rotated", "system/keys") } },

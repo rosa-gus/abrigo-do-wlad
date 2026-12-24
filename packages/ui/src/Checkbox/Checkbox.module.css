@@ -1,0 +1,31 @@
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.label:has(:disabled) {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.control {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: inherit;
+}
+
+.control[aria-invalid="true"] {
+  box-shadow: 0 0 0 2px var(--error);
+}
+
+.control:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

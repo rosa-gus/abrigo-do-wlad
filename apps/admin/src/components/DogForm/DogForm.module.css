@@ -18,6 +18,43 @@
   margin-top: 10px;
 }
 
+.ageEstimate {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.ageEstimateTitle {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.ageFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.85rem 1rem;
+}
+
+.ageDateControl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.ageControl,
+.ageDateControl .ageDateInput {
+  height: 2.5rem;
+}
+
+.ageDateControl .ageDateInput {
+  flex: 1 1 8.5rem;
+  width: auto;
+  min-width: 0;
+}
+
 .ageControl {
   display: flex;
   align-items: stretch;
@@ -43,6 +80,7 @@
 
 .ageControl .ageValueInput {
   min-width: 0;
+  height: auto;
 }
 
 .ageControl .ageUnitTrigger {
@@ -50,7 +88,8 @@
   width: 7.25rem;
   min-width: 7.25rem;
   height: auto;
-  padding: 0.75rem 0.8rem;
+  padding-inline: 0.8rem;
+  padding-block: 0;
   border-left: 1px solid var(--control-border);
   color: var(--text-muted);
   cursor: pointer;

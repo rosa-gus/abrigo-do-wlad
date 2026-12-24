@@ -5,7 +5,8 @@ import { jsonResponse } from "../env";
 import { getKvStore } from "../kv";
 import { acquireFeedPublicationLease, promoteFeedSnapshot, currentFeedSnapshotVersion, PublicationBusyError } from "./publication-state";
 import { isDogArchived } from "@abrigo/domain/dogs/archive";
-import { dogAppearanceLabelFromLegacy, readDogProfile } from "@abrigo/domain/dogs/profile";
+import { readDogProfile } from "@abrigo/domain/dogs/profile";
+import { supportsDogDocumentVersion } from "@abrigo/domain/document-schema";
 import { isPublished } from "@abrigo/domain/publication";
 import {
   ensureDogPublicSlug,
@@ -15,7 +16,7 @@ import {
 const DOGS_COLLECTION = "dogs";
 const CURRENT_FEED_KEY = "dogs-feed:current";
 const FEED_KEY_PREFIX = "dogs-feed:";
-const FEED_SCHEMA_VERSION = 2;
+const FEED_SCHEMA_VERSION = 3;
 const FEED_RETENTION_SECONDS = 3 * 24 * 60 * 60;
 const DEFAULT_ITEMS_PER_PAGE = 6;
 const MAX_ITEMS_PER_PAGE = 24;
@@ -38,15 +39,6 @@ const DOG_TAG_VALUES = new Set([
   "companheiro",
   "adaptavel",
 ]);
-
-function normalizeDogTag(value: string): string | null {
-  const normalized = value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLocaleLowerCase()
-    .trim();
-  return DOG_TAG_VALUES.has(normalized) ? normalized : null;
-}
 
 import type { PublicDog, DogFeed, DogFeedPage } from "@abrigo/contracts/public";
 export type { PublicDog, DogFeed, DogFeedPage } from "@abrigo/contracts/public";
@@ -105,35 +97,30 @@ function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
 
+function isDogTags(value: unknown): value is string[] {
+  return isStringArray(value) && value.every((tag) => DOG_TAG_VALUES.has(tag));
+}
+
 export function toPublicDog(
   document: FirestoreDocument<Record<string, unknown>>,
   now: Date = new Date(),
 ): Omit<PublicDog, "publicSlug"> | null {
   const data = readDogProfile(document.data, now);
   if (
-    typeof data.nome !== "string" ||
-    typeof data.ageDisplay !== "string" ||
+    !supportsDogDocumentVersion(document.data) ||
+    typeof data.nome !== "string" || !data.nome.trim() ||
+    typeof data.ageDisplay !== "string" || !data.ageDisplay ||
     !["filhote", "adulto", "idoso"].includes(String(data.cateIdade)) ||
-    typeof data.sexo !== "string" ||
-    typeof data.temperamento !== "string" ||
-    !isStringArray(data.tags) ||
-    typeof data.status !== "string" ||
+    typeof data.sexo !== "string" || !data.sexo ||
+    typeof data.temperamento !== "string" || !data.temperamento.trim() ||
+    !isDogTags(data.tags) ||
+    typeof data.status !== "string" || !data.status ||
     !isStringArray(data.fotos) ||
     typeof data.cor !== "string"
   ) {
     console.warn(JSON.stringify({
       event: "dogs.feed.document.skipped",
       documentId: document.id,
-    }));
-    return null;
-  }
-
-  const tags = data.tags.map(normalizeDogTag);
-  if (tags.some((tag) => tag === null)) {
-    console.warn(JSON.stringify({
-      event: "dogs.feed.document.skipped",
-      documentId: document.id,
-      reason: "invalid_tag",
     }));
     return null;
   }
@@ -145,7 +132,7 @@ export function toPublicDog(
     cateIdade: data.cateIdade as PublicDog["cateIdade"],
     sexo: data.sexo,
     temperamento: data.temperamento,
-    tags: tags as string[],
+    tags: data.tags,
     status: data.status,
     fotos: data.fotos,
     cor: data.cor,
@@ -171,7 +158,7 @@ function isPublicDog(value: unknown): value is PublicDog {
     ["filhote", "adulto", "idoso"].includes(String(dog.cateIdade)) &&
     typeof dog.sexo === "string" &&
     typeof dog.temperamento === "string" &&
-    isStringArray(dog.tags) &&
+    isDogTags(dog.tags) &&
     typeof dog.status === "string" &&
     isStringArray(dog.fotos) &&
     typeof dog.cor === "string"
@@ -188,23 +175,6 @@ function isDogFeed(value: unknown): value is DogFeed {
     Array.isArray(feed.dogs) &&
     feed.dogs.every(isPublicDog)
   );
-}
-
-function normalizeStoredDogFeed(value: unknown): DogFeed | null {
-  if (!isDogFeed(value)) return null;
-
-  const dogs: PublicDog[] = [];
-  for (const dog of value.dogs) {
-    const tags = dog.tags.map(normalizeDogTag);
-    if (tags.some((tag) => tag === null)) return null;
-    dogs.push({
-      ...dog,
-      tags: tags as string[],
-      appearanceLabel: dog.appearanceLabel ?? dogAppearanceLabelFromLegacy(dog.cor),
-    });
-  }
-
-  return { ...value, dogs };
 }
 
 export async function updateDogFeed(
@@ -268,12 +238,11 @@ async function readDogFeed(
       ? `${FEED_KEY_PREFIX}${selectedVersion}`
       : CURRENT_FEED_KEY,
   );
-  const normalizedFeed = normalizeStoredDogFeed(feed);
   if (
-    normalizedFeed &&
-    (!selectedVersion || normalizedFeed.version === selectedVersion)
+    isDogFeed(feed) &&
+    (!selectedVersion || feed.version === selectedVersion)
   ) {
-    return normalizedFeed;
+    return feed;
   }
 
   if (!requestedVersion) return null;
@@ -282,9 +251,8 @@ async function readDogFeed(
   // fallback when its matching versioned key has expired or has not replicated
   // yet, so pagination does not reset to page one between requests.
   const currentFeed = await kv.get<unknown>(CURRENT_FEED_KEY);
-  const normalizedCurrentFeed = normalizeStoredDogFeed(currentFeed);
-  return normalizedCurrentFeed?.version === requestedVersion
-    ? normalizedCurrentFeed
+  return isDogFeed(currentFeed) && currentFeed.version === requestedVersion
+    ? currentFeed
     : null;
 }
 
@@ -325,11 +293,7 @@ function countDogTags(dogs: readonly PublicDog[]): Record<string, number> {
   const counts: Record<string, number> = {};
 
   dogs.forEach((dog) => {
-    const uniqueTags = new Set(
-      dog.tags
-        .map(normalizeDogTag)
-        .filter((tag): tag is string => tag !== null),
-    );
+    const uniqueTags = new Set(dog.tags);
     uniqueTags.forEach((tag) => {
       counts[tag] = (counts[tag] ?? 0) + 1;
     });

@@ -44,7 +44,7 @@ describe("exact administrative routes", () => {
     for (const [method, operation] of Object.entries(definition.methods)) {
       expect(adminRouteOperation(route, method)).toEqual(operation);
       expect(hasAdminCapability("developer", operation.capability)).toBe(true);
-      const technical = ["notifications.manage", "keys.manage", "audit.read", "migrations.manage", "identity.inspect"].includes(operation.capability);
+      const technical = ["notifications.manage", "keys.manage", "audit.read", "migrations.manage"].includes(operation.capability);
       expect(hasAdminCapability("administrator", operation.capability)).toBe(!technical);
       const descriptor = describeAdminMutation(request(path, method));
       expect(descriptor?.action).toBe(operation.audit?.action);

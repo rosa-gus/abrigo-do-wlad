@@ -220,16 +220,34 @@ function requirePublishedFields(
   }
 }
 
-export const dogInputSchema = dogInputFieldsSchema.superRefine((data, context) =>
-  requirePublishedFields(data, context, dogWritableFieldsSchema)
-);
+const dogAgeEstimatedOnSchema = z.iso.date("Informe uma data válida para a estimativa.").optional();
+const dogInputWithDateSchema = dogInputFieldsSchema.extend({ ageEstimatedOn: dogAgeEstimatedOnSchema });
+
+function requireAgeForEstimateDate(
+  data: { idade: string; ageEstimatedOn?: string },
+  context: z.RefinementCtx,
+) {
+  if (data.ageEstimatedOn && !parseDogAge(data.idade)) {
+    context.addIssue({
+      code: "custom",
+      path: ["ageEstimatedOn"],
+      message: "Informe uma idade ou faixa válida para registrar a data da estimativa.",
+    });
+  }
+}
+
+export const dogInputSchema = dogInputWithDateSchema.superRefine((data, context) => {
+  requireAgeForEstimateDate(data, context);
+  requirePublishedFields(data, context, dogWritableFieldsSchema);
+});
 
 // An edit can carry forward an existing value the newer authoring format cannot express.
-export const dogInputWithPreservedAgeSchema = dogInputFieldsSchema
+export const dogInputWithPreservedAgeSchema = dogInputWithDateSchema
   .extend({ idade: optionalDetail(dogAgeReadSchema).default("") })
-  .superRefine((data, context) =>
-    requirePublishedFields(data, context, dogWritableFieldsSchema.extend({ idade: dogAgeReadSchema }))
-  );
+  .superRefine((data, context) => {
+    requireAgeForEstimateDate(data, context);
+    requirePublishedFields(data, context, dogWritableFieldsSchema.extend({ idade: dogAgeReadSchema }));
+  });
 
 export const dogDetailsSchema = dogInputFieldsSchema.omit({ fotos: true })
   .superRefine((data, context) =>
@@ -237,6 +255,7 @@ export const dogDetailsSchema = dogInputFieldsSchema.omit({ fotos: true })
   );
 
 export const dogUpdateSchema = dogDraftFieldsSchema.extend({
+  ageEstimatedOn: dogAgeEstimatedOnSchema,
   expectedUpdateTime: z.string().datetime().optional(),
   reassessAge: z.literal(true).optional(),
 }).partial().refine(

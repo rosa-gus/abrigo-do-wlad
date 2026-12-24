@@ -26,7 +26,7 @@ Tokens de serviço sem identidade humana não autorizam o painel.
 | Papel           | Configuração                 | Capacidades                                                                                       |
 | --------------- | ---------------------------- | ------------------------------------------------------------------------------------------------- |
 | `administrator` | `ADMIN_ADMINISTRATOR_EMAILS` | Conteúdo, candidaturas, disponibilidade e leitura dos avisos.                                     |
-| `developer`     | `ADMIN_DEVELOPER_EMAILS`     | Capacidades administrativas, chaves, migrações, escrita de avisos, auditoria e inventário de IDs. |
+| `developer`     | `ADMIN_DEVELOPER_EMAILS`     | Capacidades administrativas, chaves, migrações, escrita de avisos e auditoria. |
 
 E-mails são normalizados; a lista de developer tem precedência quando a identidade
 aparece nas duas listas. A autorização ocorre no servidor. Mutações exigem
@@ -46,18 +46,13 @@ As [Rules](../../firestore.rules) permitem leitura direta somente de
 O acesso privilegiado dos Workers é controlado por IAM; Rules de cliente não
 substituem as permissões das contas de serviço.
 
-Novos cães usam o ID aleatório do documento como identidade administrativa.
-O contrato contém `documentId` e `revision`; o campo numérico `id` pode existir
-nos dados legados. Rotas canônicas usam `doc:<documentId>`, codificado no cliente:
-`/api/admin/dogs/doc%3Aa1B2c3`. Rotas numéricas antigas consultam até dois
-resultados pelo campo `id` e retornam 409 quando houver ambiguidade.
+O contrato administrativo usa `documentId` e `revision`. As rotas de ficha
+usam `doc:<documentId>`, codificado no cliente como
+`/api/admin/dogs/doc%3Aa1B2c3`.
 IDs e slugs públicos têm contrato separado e são preservados.
 
-`GET /api/admin/dog-identity-inventory` retorna IDs duplicados e documentos
-correspondentes, sem nomes. Esse inventário e o inventário de referências legadas
-de mídia percorrem a coleção inteira: truncá-los poderia ocultar uma ambiguidade
-ou liberar uma exclusão incorreta. A redução dessas varreduras depende de um
-inventário completo persistido e de referências atualizadas por todos os escritores.
+O inventário de referências de mídia percorre a coleção inteira para proteger
+fotos visíveis e retidas contra exclusão enquanto estiverem em uso.
 
 ## Revisões e contratos HTTP
 

@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router";
 import { Pencil, HeartHandshake, Dog, Trash2 } from "lucide-react";
+import { ApproximateAge } from "@jaci/ui/ApproximateAge";
 import { Badge } from "@jaci/ui/Badge";
 import { Button } from "@jaci/ui/Button";
 import { Card } from "@jaci/ui/Card";
@@ -85,7 +86,7 @@ export function DogCard({ dog, onArchive, onDiscard, priority = false }: DogCard
           </>}
           <span className={styles.category}>{dog.cateIdade || "Categoria pendente"}</span>
           {" "}<Separator orientation="vertical" />{" "}
-          <span>{dog.ageDisplay || "Idade pendente"}</span>
+          {dog.ageDisplay ? <ApproximateAge value={dog.ageDisplay} compact /> : <span>Idade pendente</span>}
         </p>
         <p className={styles.healthInfo}>{dog.status || "Saúde pendente"}</p>
 

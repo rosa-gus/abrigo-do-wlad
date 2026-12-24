@@ -5,7 +5,6 @@ import { hasAdminCapability } from "@abrigo/domain/admin/policies";
 import { AdoptionTransitionError } from "@abrigo/domain/adoptions/transitions";
 import { ApplicationError } from "@abrigo/backend/application/errors";
 import { AdoptionUnavailableError } from "@abrigo/backend/application/adoption-access";
-import { DogIdentityError } from "@abrigo/backend/application/dog-identity";
 import { FirestoreCursorError } from "@abrigo/backend/adapters/firestore";
 import { MediaAssetError } from "@abrigo/backend/adapters/admin/media-assets";
 import { CloudinaryUploadError } from "@abrigo/backend/adapters/admin/cloudinary";
@@ -76,7 +75,7 @@ async function routeAdminApi(request: Request, env: Env, identity: AccessIdentit
     const services = createAdminServices(request, env, identity, dependencies, executionContext);
     const context = { request, route, identity, services };
     switch (route.id) {
-      case "dogs": case "dog": case "dogArchive": case "dogRestore": case "identityInventory": return await routeDogs(context);
+      case "dogs": case "dog": case "dogArchive": case "dogRestore": return await routeDogs(context);
       case "recyclePoints": case "recyclePoint": return await routeRecycle(context);
       case "adoptions": case "adoption": case "adoptionStatus": return await routeAdoptions(context);
       case "mediaUpload": case "mediaDelete": return await routeMedia(context);
@@ -92,7 +91,7 @@ async function routeAdminApi(request: Request, env: Env, identity: AccessIdentit
       return jsonResponse(400, { error: issue?.message ?? error.issues[0]?.message ?? "Invalid request", issues: error.issues });
     }
     if (error instanceof AdoptionUnavailableError) return jsonResponse(404, { error: error.message });
-    if (error instanceof DogIdentityError || error instanceof MediaAssetError || error instanceof RevisionError || error instanceof ApplicationError || error instanceof CloudinaryUploadError) return jsonResponse(error.status, { error: error.message });
+    if (error instanceof MediaAssetError || error instanceof RevisionError || error instanceof ApplicationError || error instanceof CloudinaryUploadError) return jsonResponse(error.status, { error: error.message });
     if (error instanceof AdoptionTransitionError) return jsonResponse(409, { error: error.message });
     const requestId = request.headers.get("X-Request-ID")!;
     logApiFailure("admin.api.error", requestId, caught);

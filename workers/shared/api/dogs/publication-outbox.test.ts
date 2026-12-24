@@ -39,7 +39,7 @@ test("a source change while KV is pending leaves a recovery job instead of ackno
   const repository = {
     async getDocument<T extends Record<string, unknown>>() {
       return { id: "dog", name: "dogs/dog", updateTime: dogRevision,
-        data: { publicationStatus: "published", publishedAt: "2026-01-01T00:00:00Z", archivedAt: "2026-11-17T00:00:00Z", archiveReason: "other", nome: "Dog" } as T };
+        data: { publicationStatus: "published", publishedAt: "2026-01-01T00:00:00Z", archivedAt: "2026-11-17T00:00:00Z", archiveReason: "other", name: "Dog" } as T };
     },
     async findDocumentsByTimestampBefore<T extends Record<string, unknown>>() {
       return [{ id: "job", name: "publication_outbox/job", updateTime: "job-before",

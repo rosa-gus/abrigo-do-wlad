@@ -30,13 +30,14 @@ function dog(id: string, overrides: Partial<PublicDog> = {}): PublicDog {
     status: "Disponível para Adoção",
     fotos: [`https://res.cloudinary.com/example/image/upload/${id}.jpg`],
     cor: "caramelo",
+    appearanceLabel: "Caramelo (Patrimônio Nacional)",
     ...overrides,
   };
 }
 
 test("development rebuilds the feed from Firestore instead of reusing an old unscoped catalog", async () => {
   const oldFeed: DogFeed = {
-    schemaVersion: 2,
+    schemaVersion: 3,
     version: "2026-08-28",
     generatedAt: "2026-08-29T00:51:56.926Z",
     dogs: [dog("production")],
@@ -61,11 +62,19 @@ test("development rebuilds the feed from Firestore instead of reusing an old uns
 });
 
 function document(item: PublicDog): FirestoreDocument<Record<string, unknown>> {
-  const { id, ...data } = item;
+  const { id } = item;
+  const lifeStages = { filhote: "puppy", adulto: "adult", idoso: "senior" };
+  const traits: Record<string, string> = { docil: "gentle", sociavel: "sociable", ativo: "active" };
   return {
     id,
     name: `projects/test/databases/(default)/documents/dogs/${id}`,
-    data: { ...data, publicationStatus: "published" },
+    data: {
+      schemaVersion: 3, publicationStatus: "published", name: item.nome,
+      ageEstimate: { minMonths: 24, maxMonths: 24, estimatedOn: "2026-12-16", referenceSource: "migrationBaseline" },
+      lifeStage: lifeStages[item.cateIdade], sex: "male", temperamentSummary: item.temperamento,
+      temperamentTraits: item.tags.map(tag => traits[tag]), vaccinationStatus: "vaccinated", sterilizationStatus: "sterilized",
+      photoUrls: item.fotos, appearanceLabel: item.appearanceLabel, appearanceFilterKey: item.cor,
+    },
   };
 }
 
@@ -164,56 +173,39 @@ test("updateDogFeed excludes archived dogs", async () => {
   assert.deepEqual(feed.dogs.map((item) => item.id), ["active"]);
 });
 
-test("updateDogFeed preserves legacy temperament longer than 80 characters", async () => {
+test("updateDogFeed preserves a stored temperament longer than the authoring limit", async () => {
   const { env } = kvEnv();
-  const legacyTemperament = "Temperamento legado ".repeat(5);
+  const storedTemperament = "Temperamento legado ".repeat(5);
 
   const feed = await updateDogFeed(env, {
     now: new Date("2026-08-24T12:00:00.000Z"),
     source: {
       async listDocuments() {
-        return [document(dog("legacy", { temperamento: legacyTemperament }))];
+        return [document(dog("legacy", { temperamento: storedTemperament }))];
       },
     },
   });
 
-  assert.ok(legacyTemperament.length > 80);
-  assert.equal(feed.dogs[0]?.temperamento, legacyTemperament);
+  assert.ok(storedTemperament.length > 80);
+  assert.equal(feed.dogs[0]?.temperamento, storedTemperament);
 });
 
-test("updateDogFeed preserves a legacy free-form age", async () => {
+test("updateDogFeed skips a published dog with only free-form age or v1 fields", async () => {
   const { env } = kvEnv();
-  const legacyAge = "aproximadamente dois anos";
-
+  const missingEstimate = document(dog("no-estimate"));
+  delete missingEstimate.data.ageEstimate;
+  missingEstimate.data.idade = "2 anos";
+  missingEstimate.data.unresolvedAgeText = "dois anos";
+  const oldRecord = { ...document(dog("v1")), data: { ...dog("v1"), schemaVersion: 1, publicationStatus: "published" } };
   const feed = await updateDogFeed(env, {
-    now: new Date("2026-08-24T12:00:00.000Z"),
-    source: {
-      async listDocuments() {
-        return [document(dog("legacy-age", { idade: legacyAge }))];
-      },
-    },
+    source: { async listDocuments() { return [missingEstimate, oldRecord]; } },
   });
-
-  assert.equal(feed.dogs[0]?.idade, legacyAge);
-});
-
-test("updateDogFeed normalizes legacy tag labels", async () => {
-  const { env } = kvEnv();
-
-  const feed = await updateDogFeed(env, {
-    source: {
-      async listDocuments() {
-        return [document(dog("legacy-tags", { tags: ["Dócil", "Sociável"] }))];
-      },
-    },
-  });
-
-  assert.deepEqual(feed.dogs[0]?.tags, ["docil", "sociavel"]);
+  assert.deepEqual(feed.dogs, []);
 });
 
 test("paginateDogFeed filters before slicing the requested page", () => {
   const feed: DogFeed = {
-    schemaVersion: 2,
+    schemaVersion: 3,
     version: "2026-08-24",
     generatedAt: "2026-08-24T03:00:00.000Z",
     dogs: [
@@ -240,7 +232,7 @@ test("paginateDogFeed filters before slicing the requested page", () => {
 
 test("paginateDogFeed combines repeated tag filters", () => {
   const feed: DogFeed = {
-    schemaVersion: 2,
+    schemaVersion: 3,
     version: "2026-08-24",
     generatedAt: "2026-08-24T03:00:00.000Z",
     dogs: [
@@ -260,7 +252,7 @@ test("paginateDogFeed combines repeated tag filters", () => {
 
 test("paginateDogFeed rejects tags outside the public contract", () => {
   const feed: DogFeed = {
-    schemaVersion: 2,
+    schemaVersion: 3,
     version: "2026-08-24",
     generatedAt: "2026-08-24T03:00:00.000Z",
     dogs: [dog("1")],
@@ -274,7 +266,7 @@ test("paginateDogFeed rejects tags outside the public contract", () => {
 
 test("GET dog feed reads the requested KV version and returns only one page", async () => {
   const feed: DogFeed = {
-    schemaVersion: 2,
+    schemaVersion: 3,
     version: "2026-08-24",
     generatedAt: "2026-08-24T03:00:00.000Z",
     dogs: [dog("1"), dog("2"), dog("3")],
@@ -291,7 +283,7 @@ test("GET dog feed reads the requested KV version and returns only one page", as
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("Cache-Control"), "no-store");
   assert.deepEqual(await response.json(), {
-    dogs: [{ ...feed.dogs[2], appearanceLabel: "Caramelo (Patrimônio Nacional)" }],
+    dogs: [feed.dogs[2]],
     totalItems: 3,
     currentPage: 2,
     totalPages: 2,
@@ -301,35 +293,27 @@ test("GET dog feed reads the requested KV version and returns only one page", as
   });
 });
 
-test("GET dog feed normalizes legacy tag and appearance labels before filtering", async () => {
-  const legacyDog = dog("legacy", { tags: ["Dócil", "Sociável"] });
-  const feed: DogFeed = {
-    schemaVersion: 2,
-    version: "2026-08-24",
-    generatedAt: "2026-08-24T03:00:00.000Z",
-    dogs: [legacyDog, dog("active", { tags: ["Ativo"] })],
+test("GET dog feed rejects v2 snapshots and rebuilds with canonical fields", async () => {
+  const previous = {
+    schemaVersion: 2, version: "2026-08-24", generatedAt: "2026-08-24T03:00:00.000Z",
+    dogs: [dog("current", { idade: "99 anos", tags: ["Dócil"] })],
   };
-  const { env } = kvEnv({ "dogs-feed:current": feed });
-  const response = await getDogFeedResponse(
-    new Request("https://abrigo.test/api/dogs?tag=docil"),
-    env,
-  );
-
+  const { env } = kvEnv({ "dogs-feed:current": previous, "dogs-feed:2026-08-24": previous });
+  vi.spyOn(FirestoreRestClient.prototype, "listDocuments")
+    .mockResolvedValue([document(dog("current"))]);
+  const outdated = await getDogFeedResponse(new Request("https://abrigo.test/api/dogs?version=2026-08-24"), env);
+  assert.equal(outdated.status, 409);
+  const response = await getDogFeedResponse(new Request("https://abrigo.test/api/dogs?tag=docil"), env);
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), {
-    dogs: [{ ...legacyDog, tags: ["docil", "sociavel"], appearanceLabel: "Caramelo (Patrimônio Nacional)" }],
-    totalItems: 1,
-    currentPage: 1,
-    totalPages: 1,
-    itemsPerPage: 6,
-    version: "2026-08-24",
-    tagCounts: { docil: 1, sociavel: 1, ativo: 1 },
-  });
+  const page = await response.json() as { dogs: PublicDog[]; version: string };
+  assert.notEqual(page.version, previous.version);
+  assert.match(page.dogs[0]?.idade ?? "", /^aproximadamente /);
+  assert.deepEqual(page.dogs[0]?.tags, ["docil"]);
 });
 
 test("GET dog feed falls back to the matching current copy when its versioned key is missing", async () => {
   const feed: DogFeed = {
-    schemaVersion: 2,
+    schemaVersion: 3,
     version: "2026-08-24",
     generatedAt: "2026-08-24T03:00:00.000Z",
     dogs: [dog("1"), dog("2"), dog("3")],
@@ -344,7 +328,7 @@ test("GET dog feed falls back to the matching current copy when its versioned ke
 
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
-    dogs: [{ ...feed.dogs[2], appearanceLabel: "Caramelo (Patrimônio Nacional)" }],
+    dogs: [feed.dogs[2]],
     totalItems: 3,
     currentPage: 2,
     totalPages: 2,
@@ -354,10 +338,10 @@ test("GET dog feed falls back to the matching current copy when its versioned ke
   });
 });
 
-test("public v2 projection advances the estimated age on the calendar in Fortaleza", () => {
+test.each([2, 3])("public v%s projection advances the estimated age on the calendar in Fortaleza", (schemaVersion) => {
   const record = document(dog("nina", { idade: "6 anos", cor: "caramelo" }));
   Object.assign(record.data, {
-    schemaVersion: 2, name: "Nina", lifeStage: "puppy", sex: "female", temperamentSummary: "Dócil",
+    schemaVersion, nome: "Obsoleto", idade: "6 anos", cor: "caramelo", name: "Nina", lifeStage: "puppy", sex: "female", temperamentSummary: "Dócil",
     temperamentTraits: ["gentle"], vaccinationStatus: "in_progress", sterilizationStatus: "unknown",
     photoUrls: [], appearanceLabel: "Pretinha de gala", appearanceFilterKey: "pretinho",
     ageEstimate: { minMonths: 4, maxMonths: 6, estimatedOn: "2027-01-31", referenceSource: "recorded" },
@@ -410,7 +394,7 @@ test("GET dog feed returns a structured unavailable response when KV fails", asy
 
 test("old pagination snapshots cannot expose drafts, deleted dogs or records without a status", async () => {
   const snapshot: DogFeed = {
-    schemaVersion: 2, version: "2026-08-24", generatedAt: "2026-08-24T12:00:00.000Z",
+    schemaVersion: 3, version: "2026-08-24", generatedAt: "2026-08-24T12:00:00.000Z",
     dogs: [dog("published"), dog("draft"), dog("legacy"), dog("deleted")],
   };
   const { env } = kvEnv({ "dogs-feed:2026-08-24": snapshot });
@@ -438,7 +422,7 @@ test("feed rebuild excludes drafts and legacy records before allocating public s
 
 test("a failed visibility check never serves a stale public catalog", async () => {
   const { env } = kvEnv({ "dogs-feed:current": {
-    schemaVersion: 2, version: "2026-08-24", generatedAt: "2026-08-24T12:00:00.000Z", dogs: [dog("secret")],
+    schemaVersion: 3, version: "2026-08-24", generatedAt: "2026-08-24T12:00:00.000Z", dogs: [dog("secret")],
   } });
   vi.mocked(FirestoreRestClient.prototype.listDocuments).mockRejectedValue(new Error("source unavailable"));
   const log = vi.spyOn(console, "error").mockImplementation(() => {});

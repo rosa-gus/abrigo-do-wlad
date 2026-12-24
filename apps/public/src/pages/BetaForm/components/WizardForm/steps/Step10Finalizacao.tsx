@@ -1,5 +1,7 @@
 import type { WizardStepProps } from "../useWizardForm";
 import { QuestionFields } from "../QuestionFields";
+import { FieldWrapper } from "../FieldWrapper";
+import { Checkbox } from "@jaci/ui/Checkbox";
 import styles from "../WizardForm.module.css";
 import {
   Card,
@@ -11,6 +13,9 @@ import {
 import { CircleAlert } from "lucide-react";
 
 export function Step10Finalizacao(props: WizardStepProps) {
+  const term = "termo_nao_repassar";
+  const termError = Boolean(props.errors[term]);
+
   return (
     <div className={styles.stepContent}>
       <QuestionFields
@@ -56,17 +61,19 @@ export function Step10Finalizacao(props: WizardStepProps) {
         </CardBody>
       </Card>
 
-      <QuestionFields
-        {...props}
-        questions={[
-          {
-            name: "termo_nao_repassar",
-            type: "radio",
-            label: "Concorda com o termo acima?",
-            required: true,
-          },
-        ]}
-      />
+      <FieldWrapper name={term} label="Concorda com o termo acima?" errors={props.errors} required>
+        <Checkbox
+          id={term}
+          checked={props.formData[term] === "Sim"}
+          aria-labelledby={`${term}-label`}
+          aria-required="true"
+          aria-invalid={termError || undefined}
+          aria-describedby={termError ? `${term}-error` : undefined}
+          onChange={event => props.updateField(term, event.target.checked ? "Sim" : "Não")}
+        >
+          Concordo
+        </Checkbox>
+      </FieldWrapper>
     </div>
   );
 }

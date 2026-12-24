@@ -1,6 +1,5 @@
 import {
   dogInputSchema,
-  dogInputWithPreservedAgeSchema,
   DOG_LIST_FIELDS,
   DOG_DETAIL_FIELDS,
   type DogInput,
@@ -8,10 +7,10 @@ import {
 } from "@abrigo/contracts/dogs";
 import {
   DOG_DOCUMENT_SCHEMA_VERSION,
-  supportsDocumentVersion,
+  supportsDogDocumentVersion,
 } from "@abrigo/domain/document-schema";
 import { isPublished, publicationMetadata } from "@abrigo/domain/publication";
-import { dogName, dogProfileWrites, readDogProfile, retainedDogPhotos, visibleDogPhotos } from "@abrigo/domain/dogs/profile";
+import { dogProfileWrites, readDogProfile, retainedDogPhotos, visibleDogPhotos } from "@abrigo/domain/dogs/profile";
 import {
   dogArchiveDates,
   isDogArchived,
@@ -21,7 +20,6 @@ import type { DogProjection, DogRepository } from "../ports/admin";
 import type { PageInput, VersionedDocument } from "../ports/documents";
 import { ApplicationError, selectFields } from "./errors";
 import { assertRevision } from "./revision";
-import { inventoryLegacyDogIds } from "./dog-identity";
 
 export function createDogService(
   repository: DogRepository,
@@ -29,21 +27,18 @@ export function createDogService(
   createId: () => string,
   now: () => Date = () => new Date(),
 ) {
-  async function find(
-    routeId: string,
-    write = false,
-  ): Promise<VersionedDocument> {
-    const document = await repository.find(routeId);
-    if (!document) throw new ApplicationError(404, "Dog not found.");
-    if (
-      write &&
-      !supportsDocumentVersion(document.data, DOG_DOCUMENT_SCHEMA_VERSION)
-    ) {
+  function checkVersion(document: VersionedDocument) {
+    if (!supportsDogDocumentVersion(document.data)) {
       throw new ApplicationError(
         409,
-        "A ficha usa uma versão de dados mais recente ou inválida. Atualize a aplicação antes de editar.",
+        "A versão dos dados do cão não é compatível com esta aplicação.",
       );
     }
+  }
+  async function find(routeId: string): Promise<VersionedDocument> {
+    const document = await repository.find(routeId);
+    if (!document) throw new ApplicationError(404, "Dog not found.");
+    checkVersion(document);
     return document;
   }
   async function tryProjection(work: () => Promise<unknown>) {
@@ -58,7 +53,7 @@ export function createDogService(
     reason: DogArchiveReason,
     removedAt: string,
   ) {
-    const name = dogName(document.data);
+    const name = document.data.name;
     if (
       isPublished(document.data) &&
       typeof document.data.publishedAt === "string"
@@ -85,11 +80,14 @@ export function createDogService(
             (document) =>
               isDogArchived(document.data) === (input.state === "archived"),
           )
-          .map((document) => ({
-            ...selectFields(readDogProfile(document.data, asOf), DOG_LIST_FIELDS),
-            documentId: document.id,
-            revision: document.updateTime,
-          })),
+          .map((document) => {
+            checkVersion(document);
+            return {
+              ...selectFields(readDogProfile(document.data, asOf), DOG_LIST_FIELDS),
+              documentId: document.id,
+              revision: document.updateTime,
+            };
+          }),
         nextCursor: page.nextCursor,
       };
     },
@@ -121,25 +119,22 @@ export function createDogService(
       return { id, documentId: id, revision: result.updateTime };
     },
     async update(routeId: string, patch: DogUpdate, expected: string) {
-      const document = await find(routeId, true);
+      const document = await find(routeId);
       if (isDogArchived(document.data))
         throw new ApplicationError(409, "Archived dogs cannot be edited.");
       assertRevision(expected, document.updateTime);
       const asOf = now();
       const previous = readDogProfile(document.data, asOf);
-      const inputSchema = patch.idade === undefined && patch.reassessAge !== true
-        && (patch.publicationStatus !== "published" || previous.publicationStatus === "published")
-        ? dogInputWithPreservedAgeSchema : dogInputSchema;
-      const merged = inputSchema.parse({
+      const merged = dogInputSchema.parse({
         ...previous,
         ...patch,
         ...(patch.cor !== undefined && patch.cor !== previous.cor && patch.appearanceLabel === undefined
           ? { appearanceLabel: undefined }
           : {}),
       });
+      // The migration advances v2 only after deleting the obsolete fields.
       const update: Record<string, unknown> = {
-        ...dogProfileWrites(merged, asOf, previous, patch.reassessAge),
-        schemaVersion: DOG_DOCUMENT_SCHEMA_VERSION,
+        ...dogProfileWrites(merged, asOf, document.data, patch.reassessAge),
         ...publicationMetadata(
           document.data,
           merged.publicationStatus,
@@ -147,7 +142,7 @@ export function createDogService(
         ),
       };
       if (patch.fotos) {
-        const retainedPhotos = [
+        update.retainedPhotoUrls = [
           ...new Set([
             ...(retainedDogPhotos(document.data) ?? []),
             ...(visibleDogPhotos(document.data) ?? []).filter(
@@ -155,8 +150,6 @@ export function createDogService(
             ),
           ]),
         ];
-        update.retainedPhotos = retainedPhotos;
-        update.retainedPhotoUrls = retainedPhotos;
       }
       const saved = await repository.commit({
         kind: "update",
@@ -167,7 +160,7 @@ export function createDogService(
       return { ok: true, revision: saved.updateTime };
     },
     async delete(routeId: string, expected: string) {
-      const document = await find(routeId, true);
+      const document = await find(routeId);
       assertRevision(expected, document.updateTime);
       if (
         isDogArchived(document.data) ||
@@ -190,9 +183,9 @@ export function createDogService(
       actorEmail: string,
       expected: string,
     ) {
-      const document = await find(routeId, true);
+      const document = await find(routeId);
       assertRevision(expected, document.updateTime);
-      const id = document.data.legacyId ?? document.data.id ?? document.id;
+      const id = document.id;
       if (isDogArchived(document.data)) {
         if (
           document.data.archiveReason !== reason ||
@@ -229,7 +222,7 @@ export function createDogService(
       return { ...dates, id, archiveReason: reason, archivedBy: actorEmail };
     },
     async restore(routeId: string, expected: string) {
-      const document = await find(routeId, true);
+      const document = await find(routeId);
       assertRevision(expected, document.updateTime);
       if (isDogArchived(document.data))
         await repository.restore(document, {
@@ -243,9 +236,6 @@ export function createDogService(
       await tryProjection(() => projection.deleteTombstone(document.id));
       projection.refreshFeed();
       return { ok: true };
-    },
-    async inventory() {
-      return inventoryLegacyDogIds(await repository.inventory());
     },
   };
 }

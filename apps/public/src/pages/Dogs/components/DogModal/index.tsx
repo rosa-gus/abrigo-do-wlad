@@ -3,6 +3,7 @@ import * as Lucide from "lucide-react";
 import { Link } from "react-router";
 import type { Dog } from "@/types/dogs";
 import styles from "./DogModal.module.css";
+import { ApproximateAge } from "@jaci/ui/ApproximateAge";
 import { Button } from "@jaci/ui/Button";
 import {
   Dialog,
@@ -97,7 +98,7 @@ export function DogModal({ dog: parentDog, isOpen, onClose }: ModalProps) {
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
       <DialogContent size="fullscreen-mobile" className={styles.modalContent}>
         <DialogDescription className={styles.visuallyHidden}>
-          Detalhes do cachorro {dog.nome}, {dog.idade}, {dog.sexo}.
+          Detalhes do cachorro {dog.nome}, <ApproximateAge value={dog.idade} />, {dog.sexo}.
         </DialogDescription>
         <div className={styles.profileActions}>
           <Button
@@ -137,7 +138,7 @@ export function DogModal({ dog: parentDog, isOpen, onClose }: ModalProps) {
                   <p className={styles.facts}>
                     <span>{dog.sexo}</span>
                     <Separator orientation="vertical" />
-                    <span>{dog.idade}</span>
+                    <ApproximateAge value={dog.idade} />
                   </p>
                   {dog.appearanceLabel && (
                     <p className={styles.characteristic}>
