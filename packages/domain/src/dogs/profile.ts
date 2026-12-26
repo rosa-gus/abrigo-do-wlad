@@ -1,28 +1,12 @@
 import {
   DOG_APPEARANCE_LABELS,
   dogAgeEstimateSchema,
+  dogAgeReferenceDate,
   formatDogAge,
   parseDogAge,
   type DogAgeEstimate,
   type DogInput,
 } from "@abrigo/contracts/entities";
-
-const shelterDate = new Intl.DateTimeFormat("en", {
-  timeZone: "America/Fortaleza",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-function dateParts(now: Date) {
-  const parts = Object.fromEntries(shelterDate.formatToParts(now).map(({ type, value }) => [type, value]));
-  return { year: Number(parts.year), month: Number(parts.month), day: Number(parts.day) };
-}
-
-export function dogAgeReferenceDate(now: Date): string {
-  const { year, month, day } = dateParts(now);
-  return [year, month, day].map((part) => String(part).padStart(2, "0")).join("-");
-}
 
 export function estimateDogAge(
   text: string,
@@ -38,7 +22,7 @@ export function estimateDogAge(
 
 export function displayDogAge(estimate: DogAgeEstimate, now: Date): string {
   const [referenceYear, referenceMonth, referenceDay] = estimate.estimatedOn.split("-").map(Number);
-  const { year, month, day } = dateParts(now);
+  const [year, month, day] = dogAgeReferenceDate(now).split("-").map(Number);
   const lastDayOfMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const monthDifference = (year - referenceYear) * 12 + month - referenceMonth;
   const monthsElapsed = Math.max(0, monthDifference - Number(day < Math.min(referenceDay, lastDayOfMonth)));

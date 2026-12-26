@@ -20,6 +20,7 @@ import {
 } from "../../types/dogs";
 import {
   dogAgeCategorySchema,
+  dogAgeReferenceDate,
   dogHealthStatusSchema,
   dogInputSchema,
   dogInputWithPreservedAgeSchema,
@@ -27,7 +28,6 @@ import {
   formatDogAge,
   parseDogAge,
 } from "@abrigo/contracts/entities";
-import { dogAgeReferenceDate } from "@abrigo/domain/dogs/profile";
 import {
   deleteUploadedCloudinaryImage,
   DOG_IMAGE_ACCEPT,

@@ -11,6 +11,18 @@ export const MAX_DOG_TEMPERAMENT_LENGTH = 80;
 export const MAX_DOG_AGE_YEARS = 30;
 export const MAX_DOG_AGE_MONTHS = MAX_DOG_AGE_YEARS * 12;
 
+const dogAgeCalendar = new Intl.DateTimeFormat("en", {
+  timeZone: "America/Fortaleza",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+export function dogAgeReferenceDate(now: Date): string {
+  const { year, month, day } = Object.fromEntries(dogAgeCalendar.formatToParts(now).map(({ type, value }) => [type, value]));
+  return `${year.padStart(2, "0")}-${month}-${day}`;
+}
+
 export const DOG_APPEARANCE_LABELS: Readonly<Record<string, string>> = {
   caramelo: "Caramelo (Patrimônio Nacional)",
   pretinho: "Pretinho (Nada Básico)",
