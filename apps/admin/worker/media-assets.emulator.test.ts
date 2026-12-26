@@ -87,6 +87,6 @@ emulatorTest("Firestore emulator rejects deletion when a link commits after inve
   let calls = 0;
   await assert.rejects(() => deleteManagedMedia(env, image, client, async () => { calls++; }), /references changed/);
   assert.equal(calls, 0);
-  assert.deepEqual((await client.getDocument("dogs/dog-a"))?.data.fotos, [image]);
+  assert.deepEqual((await client.getDocument("dogs/dog-a"))?.data.photoUrls, [image]);
   assert.equal((await client.getDocument(await mediaAssetPath(publicId)))?.data.state, "ready");
 }, 30_000);
