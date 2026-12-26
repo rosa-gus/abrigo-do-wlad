@@ -21,7 +21,11 @@ test("the Worker runtime authenticates with its bindings and applies resumable a
     documents.set(name, { name, fields, updateTime: time, createTime: documents.get(name)?.createTime ?? time });
     return { updateTime: time };
   };
-  for (let i = 0; i < 51; i++) save(`${root}/dogs/dog-${String(i).padStart(3, "0")}`, { nome: { stringValue: "Nina" } });
+  for (let i = 0; i < 51; i++) {
+    save(`${root}/dogs/dog-${String(i).padStart(3, "0")}`, {
+      nome: { stringValue: "Nina" }, publicationStatus: { stringValue: "draft" },
+    });
+  }
 
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
     const url = new URL(String(input));
@@ -76,9 +80,14 @@ test("the Worker runtime authenticates with its bindings and applies resumable a
   expect(batch?.at(-2)?.update.name).toBe(`${root}/_migrations/0001-publication-status`);
   expect(batch?.at(-1)?.update.name).toBe(`${root}/_migration_locks/firestore`);
 
-  for (let i = 0; i < 5 && status.migrations[0].status !== "completed"; i++) {
+  for (let i = 0; i < 12 && status.migrations.some(migration => migration.status !== "completed"); i++) {
     status = await applyMigrationBatch(env, "developer@example.test");
   }
   expect(status.migrations[0]).toMatchObject({ status: "completed", scanned: 51, changed: 51 });
-  expect(documents.get(`${root}/dogs/dog-050`)?.fields.schemaVersion).toEqual({ integerValue: "1" });
+  expect(status.migrations.at(-1)).toMatchObject({
+    id: "0003-remove-legacy-dog-fields", status: "completed", scanned: 51, changed: 51,
+  });
+  const migrated = documents.get(`${root}/dogs/dog-050`)?.fields;
+  expect(migrated).toMatchObject({ schemaVersion: { integerValue: "3" }, name: { stringValue: "Nina" } });
+  expect(migrated).not.toHaveProperty("nome");
 });

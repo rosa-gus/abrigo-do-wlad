@@ -37,7 +37,8 @@ test("unpublishing a dog requires confirmation and preserves the saved data", as
   const user = userEvent.setup();
   const onSubmit = vi.fn().mockResolvedValue(undefined);
   const initialData = dogEntitySchema.parse({
-    id: 1, documentId: "dog-1", revision: "2026-11-16T12:00:00.000Z", nome: "Nina", publicationStatus: "published", idade: "2 anos", cateIdade: "adulto",
+    documentId: "dog-1", revision: "2026-12-16T12:00:00.000Z", nome: "Nina", publicationStatus: "published", idade: "2 anos", cateIdade: "adulto",
+    ageEstimate: { minMonths: 24, maxMonths: 24, estimatedOn: "2026-12-16", referenceSource: "migrationBaseline" },
     sexo: "Fêmea", temperamento: "Dócil", status: "Apenas Castrado", cor: "caramelo",
   });
   render(<MemoryRouter><DogForm title="Editar" buttonLabel="Salvar" initialData={initialData} onSubmit={onSubmit} /></MemoryRouter>);
@@ -46,6 +47,6 @@ test("unpublishing a dog requires confirmation and preserves the saved data", as
   expect(screen.getByRole("heading", { name: "Voltar para rascunho?" })).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Salvar e retirar do site" }));
   await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
-    publicationStatus: "draft", nome: "Nina", status: "Apenas Castrado",
+    publicationStatus: "draft", nome: "Nina", status: "Apenas Castrado", ageEstimatedOn: "2026-12-16",
   })));
 }, 15_000);

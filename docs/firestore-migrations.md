@@ -204,4 +204,20 @@ enquanto a descrição pode ser editada livremente.
 Depois da aplicação, verifique se o plano indica zero alterações pendentes e
 confirme a atualização do feed e do destaque. Confira especialmente as idades
 sem estimativa, as legendas de aparência e os filtros existentes. A retirada
-das cópias antigas fica para uma migração posterior.
+das cópias antigas é feita pela migração seguinte.
+
+### Remoção dos campos legados dos cães
+
+`0003-remove-legacy-dog-fields` evolui somente `dogs` de v2 para v3.
+Antes de aplicar, valide um backup da coleção e simule a migração. A simulação
+identifica a ficha e os campos canônicos que precisam de correção, incluindo
+estimativas pendentes e referências de fotos. O conteúdo canônico prevalece
+quando já houve uma edição no formato novo. A migração mantém os IDs dos
+documentos, slugs, metadados de publicação e arquivamento e fotos retidas.
+
+Publique o site e o cron compatíveis com v2 e v3 antes do admin, que cria
+novas fichas em v3 e conserva a versão das fichas v2 nas edições. Aplique a
+migração pelo painel ou CLI. Confira que os documentos estão em v3 e que os
+campos removidos desapareceram. O feed anterior é invalidado e reconstruído
+com os campos canônicos. Compare a lista, as fichas públicas e o destaque.
+As rotas administrativas agora usam exclusivamente `doc:<documentId>`.

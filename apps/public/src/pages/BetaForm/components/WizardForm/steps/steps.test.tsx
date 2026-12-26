@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -201,13 +201,6 @@ describe("comportamentos especializados", () => {
     [Step4Moradia, VALID_STEP_4, /Sobre sua moradia/, "Alugada", "tipo_moradia"],
     [Step6Responsabilidades, VALID_STEP_6, /Possui carro/, "Não", "carro"],
     [Step7Termos, VALID_STEP_7, /Aceita visitas/, "Não", "visitas"],
-    [
-      Step10Finalizacao,
-      VALID_STEP_10,
-      /Concorda com o termo acima/,
-      "Não",
-      "termo_nao_repassar",
-    ],
   ] as const)(
     "altera uma escolha pelo texto da pergunta",
     (Component, formData, question, option, field) => {
@@ -225,6 +218,15 @@ describe("comportamentos especializados", () => {
       expect(updateField).toHaveBeenCalledWith(field, option);
     },
   );
+
+  it("permite retirar o consentimento no checkbox do termo", () => {
+    const updateField = vi.fn();
+    render(<Step10Finalizacao formData={VALID_STEP_10} errors={{}} updateField={updateField} />);
+    const term = screen.getByRole("checkbox", { name: /Concorda com o termo acima/ });
+    expect(term).toBeChecked();
+    fireEvent.click(term);
+    expect(updateField).toHaveBeenCalledWith("termo_nao_repassar", "Não");
+  });
 
   it.each([
     [

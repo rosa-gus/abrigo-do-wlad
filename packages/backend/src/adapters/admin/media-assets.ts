@@ -7,10 +7,7 @@ import {
   type FirestoreDocument,
   type FirestoreRestClient,
 } from "../firestore";
-import {
-  DOG_DOCUMENT_SCHEMA_VERSION,
-  supportsDocumentVersion,
-} from "@abrigo/domain/document-schema";
+import { supportsDogDocumentVersion } from "@abrigo/domain/document-schema";
 import {
   deleteCloudinaryImage,
   publicIdFromUrl,
@@ -283,7 +280,7 @@ export async function deleteManagedMedia(
     if (
       dogs.some(
         ({ data }) =>
-          !supportsDocumentVersion(data, DOG_DOCUMENT_SCHEMA_VERSION),
+          !supportsDogDocumentVersion(data),
       )
     ) {
       throw new MediaAssetError(

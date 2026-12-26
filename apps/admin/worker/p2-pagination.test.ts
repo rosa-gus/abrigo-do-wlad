@@ -15,14 +15,17 @@ test.each(["limit=0", "limit=101", "limit=1.5", "limit=oops", "publicationStatus
   expect(list).not.toHaveBeenCalled();
 });
 
-test("dog list preserves legacy state, exposes only DTO fields and retains cursor through empty windows", async () => {
+test("dog list projects canonical state, exposes only DTO fields and retains cursor through empty windows", async () => {
   const page = vi.spyOn(FirestoreRestClient.prototype, "pageDocuments").mockResolvedValue({
     items: [{ id: "dog-a", name: "projects/synthetic-project/databases/(default)/documents/dogs/dog-a",
-      updateTime: "2026-11-16T12:00:00.123456Z", data: { nome: "Simba", publicationStatus: "draft", privateUnexpected: "must-not-escape" } }],
+      updateTime: "2026-11-16T12:00:00.123456Z", data: { name: "Simba", schemaVersion: 2, publicationStatus: "draft", privateUnexpected: "must-not-escape" } }],
     nextCursor: "continue-window",
   });
   const active = await handleAdminApi(request("dogs"), env, identity);
-  expect(await active.json()).toEqual({ items: [{ nome: "Simba", publicationStatus: "draft", documentId: "dog-a", revision: "2026-11-16T12:00:00.123456Z" }], nextCursor: "continue-window" });
+  const result = await active.json() as { items: Record<string, unknown>[]; nextCursor: string };
+  expect(result).toMatchObject({ items: [{ nome: "Simba", publicationStatus: "draft", documentId: "dog-a", revision: "2026-11-16T12:00:00.123456Z" }], nextCursor: "continue-window" });
+  expect(result.items[0]).not.toHaveProperty("privateUnexpected");
+  expect(result.items[0]).not.toHaveProperty("name");
   const archived = await handleAdminApi(request("dogs?state=archived&cursor=previous-window&limit=100"), env, identity);
   expect(await archived.json()).toEqual({ items: [], nextCursor: "continue-window" });
   expect(page).toHaveBeenLastCalledWith("dogs", { limit: 100, cursor: "previous-window", scope: "archived", filters: [] });

@@ -6,7 +6,7 @@ export interface PublicDog<TStatus extends string = string> {
   fotos: string[]; cor: string; appearanceLabel?: string; instaLink?: string; descricaoCompleta?: string;
 }
 export interface DogFeed {
-  schemaVersion: 2; version: string; generatedAt: string; dogs: PublicDog[];
+  schemaVersion: 3; version: string; generatedAt: string; dogs: PublicDog[];
 }
 export interface DogFeedPage<TDog extends PublicDog = PublicDog, TCounts = Record<string, number>> {
   dogs: TDog[]; totalItems: number; currentPage: number; totalPages: number;

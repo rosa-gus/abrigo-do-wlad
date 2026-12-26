@@ -8,10 +8,17 @@ import worker, { type AppEnv } from "./index";
 const publicDog = {
   nome: "Bidu", idade: "2 anos", cateIdade: "adulto", sexo: "Macho",
   temperamento: "Dócil", tags: ["docil"], status: "Vacinado e Castrado", fotos: [], cor: "caramelo",
+  appearanceLabel: "Caramelo (Patrimônio Nacional)",
 };
 beforeEach(() => {
   vi.spyOn(FirestoreRestClient.prototype, "getDocument").mockImplementation(async path => ({
-    id: path.split("/").at(-1)!, name: path, data: { ...publicDog, publicationStatus: "published" },
+    id: path.split("/").at(-1)!, name: path, data: {
+      name: "Bidu", schemaVersion: 3, publicationStatus: "published", lifeStage: "adult", sex: "male",
+      temperamentSummary: "Dócil", temperamentTraits: ["gentle"], photoUrls: [],
+      vaccinationStatus: "vaccinated", sterilizationStatus: "sterilized",
+      appearanceFilterKey: "caramelo", appearanceLabel: "Caramelo (Patrimônio Nacional)",
+      ageEstimate: { minMonths: 24, maxMonths: 24, estimatedOn: "2099-01-01", referenceSource: "recorded" },
+    },
   }));
   vi.spyOn(FirestoreRestClient.prototype, "listDocuments").mockResolvedValue([
     { id: "dog-1", name: "dogs/dog-1", data: { publicationStatus: "published" } },
@@ -46,7 +53,7 @@ test("GET /api/hero-dog returns the current hero dog", async () => {
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
     message: "Hero dog fetched successfully.",
-    data: { ...publicDog, id: "hero-123", publicSlug: "bidu", appearanceLabel: "Caramelo (Patrimônio Nacional)" },
+    data: { ...publicDog, id: "hero-123", publicSlug: "bidu", idade: "aproximadamente 2 anos" },
   });
 });
 
@@ -62,7 +69,7 @@ test("the legacy /api/hero-dog/get route is not exposed", async () => {
 
 test("GET /api/dogs returns a filtered page from the KV feed", async () => {
   const feed = {
-    schemaVersion: 2,
+    schemaVersion: 3,
     version: "2026-08-24",
     generatedAt: "2026-08-24T03:00:00.000Z",
     dogs: [
@@ -99,7 +106,7 @@ test("GET /api/dogs returns a filtered page from the KV feed", async () => {
 
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
-    dogs: [{ ...feed.dogs[0], appearanceLabel: "Caramelo (Patrimônio Nacional)" }],
+    dogs: feed.dogs,
     totalItems: 1,
     currentPage: 1,
     totalPages: 1,
@@ -133,7 +140,7 @@ test("GET /api/dogs/by-slug/:slug returns one dog independently from pagination"
         if (key === "dogs-tombstone:dog-1") return null;
         if (key === "dogs-feed:current") {
           return JSON.stringify({
-            schemaVersion: 2,
+            schemaVersion: 3,
             version: "2026-08-28",
             generatedAt: "2026-08-28T03:00:00.000Z",
             dogs: [currentDog],
@@ -153,7 +160,7 @@ test("GET /api/dogs/by-slug/:slug returns one dog independently from pagination"
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
     state: "available",
-    dog: { ...currentDog, appearanceLabel: "Caramelo (Patrimônio Nacional)" },
+    dog: currentDog,
   });
 });
 

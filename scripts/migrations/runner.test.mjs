@@ -6,10 +6,17 @@ import { loadMigrations } from "./registry.mjs";
 import { migrations as workerMigrations } from "./worker-registry.mjs";
 import { main, parseArguments } from "../migrate.mjs";
 import { DOG_DOCUMENT_SCHEMA_VERSION, RECYCLE_POINT_DOCUMENT_SCHEMA_VERSION } from "../../workers/shared/document-schema.ts";
-import { DOG_AGE_MIGRATION_BASELINE, dogProfileWrites, readDogProfile } from "../../packages/domain/src/dogs/profile.ts";
+import { dogProfileWrites, readDogProfile } from "../../packages/domain/src/dogs/profile.ts";
 import { dogInputSchema } from "../../packages/contracts/src/entities.ts";
 
 const NOW = Date.parse("2026-11-15T12:00:00.000Z");
+const DOG_AGE_MIGRATION_BASELINE = "2026-12-16";
+const legacyDog = {
+  nome: "Nina", idade: "2-3 anos", cateIdade: "adulto", sexo: "Fêmea", temperamento: "Dócil",
+  tags: ["dócil", "brincalhão"], status: "Apenas Castrado", cor: "pretinho", id: 123,
+  fotos: ["https://example.test/nina.jpg"], retainedPhotos: ["https://example.test/old.jpg"],
+  instaLink: "https://example.test/nina", descricaoCompleta: "Descrição", publicationStatus: "published",
+};
 const first = { ...publication, checksum: "a".repeat(64) };
 const second = {
   id: "0002-example-english-name", description: "Example for engine tests only.", checksum: "b".repeat(64),
@@ -150,16 +157,11 @@ test("registry is ordered, checksummed and enforces an unbroken version chain", 
 
 test("v2 migrates dog profiles in batches, preserves the legacy fields and derives the age without rewriting", async () => {
   const store = new MemoryStore();
-  const legacy = {
-    nome: "Nina", idade: "2-3 anos", cateIdade: "adulto", sexo: "Fêmea", temperamento: "Dócil",
-    tags: ["dócil", "brincalhão"], status: "Apenas Castrado", cor: "pretinho", id: 123,
-    fotos: ["https://example.test/nina.jpg"], retainedPhotos: ["https://example.test/old.jpg"],
-    instaLink: "https://example.test/nina", descricaoCompleta: "Descrição", publicationStatus: "published", schemaVersion: 1,
-  };
+  const legacy = { ...legacyDog, schemaVersion: 1 };
   store.seed("dogs/a", encodeMetadata(legacy));
   seedDog(store, "z", encodeMetadata({ idade: "adulta", cor: "Uma piada nova", schemaVersion: 1 }));
   store.seed("recycle_points/a", encodeMetadata({ name: "Ponto", schemaVersion: 1 }));
-  const migrations = await loadMigrations();
+  const migrations = (await loadMigrations()).slice(0, 2);
   const afterBaseline = new Date(DOG_AGE_MIGRATION_BASELINE + "T18:00:00.000Z");
   afterBaseline.setUTCFullYear(afterBaseline.getUTCFullYear() + 1);
   const instance = runner(store, { migrations });
@@ -182,7 +184,7 @@ test("v2 migrates dog profiles in batches, preserves the legacy fields and deriv
   });
   const input = dogInputSchema.parse({ ...projection, appearanceLabel: "Pretinha de gala" });
   expect(dogProfileWrites(input, afterBaseline, projection)).toMatchObject({
-    ageEstimate: stored.ageEstimate, cor: "pretinho", appearanceLabel: "Pretinha de gala",
+    ageEstimate: stored.ageEstimate, appearanceFilterKey: "pretinho", appearanceLabel: "Pretinha de gala",
   });
   expect(dogProfileWrites(input, afterBaseline, projection, true).ageEstimate).toMatchObject({
     referenceSource: "recorded", minMonths: 24, maxMonths: 36,
@@ -190,9 +192,60 @@ test("v2 migrates dog profiles in batches, preserves the legacy fields and deriv
 
   const unresolved = decodeMetadata(await store.get("dogs/z"));
   expect(unresolved).toMatchObject({ schemaVersion: 2, idade: "adulta", unresolvedAgeText: "adulta", appearanceLabel: "Uma piada nova" });
-  expect(readDogProfile(unresolved, afterBaseline).ageDisplay).toBe("adulta");
   expect(decodeMetadata(await store.get("recycle_points/a")).schemaVersion).toBe(1);
   expect((await instance.plan()).at(-1)).toMatchObject({ changes: 0 });
+});
+
+test("v3 resumes cleanup with atomic deletes and keeps canonical edits and metadata", async () => {
+  const store = new MemoryStore();
+  const migrations = await loadMigrations();
+  const instance = runner(store, { migrations });
+  store.seed("dogs/a", encodeMetadata({ ...legacyDog, schemaVersion: 1, archivedAt: "2026-11-14T10:00:00Z" }));
+  store.seed("dogs/b", encodeMetadata({ nome: "Rascunho", schemaVersion: 1, publicationStatus: "draft" }));
+  await instance.up({ to: migrations[1].id });
+  const before = decodeMetadata(await store.get("dogs/a"));
+  store.seed("dogs/a", encodeMetadata({ ...before, name: "Nina atual", publicSlug: "nina" }));
+  const created = store.seed("dogs/c", encodeMetadata({ name: "Nova", schemaVersion: 3, publicationStatus: "draft" }));
+  expect((await instance.plan()).at(-1)).toMatchObject({ changes: 2 });
+  await instance.up({ maxBatches: 1 });
+  expect((await instance.status()).at(-1)).toMatchObject({ status: "running", changed: 1 });
+  await runner(store, { migrations }).up();
+
+  const stored = decodeMetadata(await store.get("dogs/a"));
+  for (const field of [...Object.keys(legacyDog).filter(key => key !== "publicationStatus"), "legacyId"]) {
+    expect(stored).not.toHaveProperty(field);
+  }
+  expect(stored).toMatchObject({
+    schemaVersion: 3, name: "Nina atual", ageEstimate: before.ageEstimate, archivedAt: before.archivedAt,
+    publicationStatus: "published", publicSlug: "nina", photoUrls: legacyDog.fotos, retainedPhotoUrls: legacyDog.retainedPhotos,
+  });
+  expect(decodeMetadata(await store.get("dogs/b"))).toMatchObject({ schemaVersion: 3, name: "Rascunho" });
+  expect(await store.get("dogs/c")).toEqual(created);
+  expect((await instance.plan()).at(-1)).toMatchObject({ changes: 0 });
+});
+
+test("v3 preview identifies unresolved ages and missing retained photo references before deletion", async () => {
+  const store = new MemoryStore();
+  const migrations = await loadMigrations();
+  const instance = runner(store, { migrations });
+  store.seed("dogs/a", encodeMetadata({ ...legacyDog, idade: "5 a 6 anos", schemaVersion: 1 }));
+  await instance.up({ to: migrations[1].id });
+  const before = await store.get("dogs/a");
+  await expect(instance.plan()).rejects.toThrow("Dog a is missing canonical data: ageEstimate.");
+
+  const corrected = { ...decodeMetadata(before), ageEstimate: {
+    minMonths: 60, maxMonths: 72, estimatedOn: DOG_AGE_MIGRATION_BASELINE, referenceSource: "migrationBaseline",
+  }, retainedPhotoUrls: [] };
+  store.seed("dogs/a", encodeMetadata(corrected));
+  await expect(instance.plan()).rejects.toThrow("photo references");
+  expect(decodeMetadata(await store.get("dogs/a"))).toMatchObject({
+    schemaVersion: 2, unresolvedAgeText: "5 a 6 anos", retainedPhotos: legacyDog.retainedPhotos,
+  });
+  store.seed("dogs/a", encodeMetadata({ ...corrected, retainedPhotoUrls: legacyDog.retainedPhotos }));
+  await instance.up();
+  const stored = decodeMetadata(await store.get("dogs/a"));
+  expect(stored.ageEstimate).toEqual(corrected.ageEstimate);
+  expect(stored).not.toHaveProperty("unresolvedAgeText");
 });
 
 test("v2 refuses divergent data already present in a destination field", async () => {

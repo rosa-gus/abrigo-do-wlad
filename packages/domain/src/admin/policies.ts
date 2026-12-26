@@ -14,7 +14,6 @@ const CAPABILITY_ROLES = {
   "keys.manage": ["developer"],
   "audit.read": ["developer"],
   "migrations.manage": ["developer"],
-  "identity.inspect": ["developer"],
 } as const satisfies Record<string, readonly AdminRole[]>;
 
 export type AdminCapability = keyof typeof CAPABILITY_ROLES;

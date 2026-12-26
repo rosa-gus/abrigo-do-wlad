@@ -1,5 +1,6 @@
 import { errorCodeForStatus } from "@abrigo/contracts/errors";
-import { DOG_DOCUMENT_SCHEMA_VERSION, RECYCLE_POINT_DOCUMENT_SCHEMA_VERSION, supportsDocumentVersion } from "@abrigo/domain/document-schema";
+import { DOG_DOCUMENT_SCHEMA_VERSION, RECYCLE_POINT_DOCUMENT_SCHEMA_VERSION, supportsDocumentVersion, supportsDogDocumentVersion } from "@abrigo/domain/document-schema";
+import { DOG_LIST_FIELDS } from "@abrigo/contracts/dogs";
 import { isPublished, publicationMetadata } from "@abrigo/domain/publication";
 import type { DogProps } from "../types/dogs";
 import { systemSettingsSchema, type SystemSettings } from "@abrigo/contracts/system-settings";
@@ -36,10 +37,15 @@ interface MockAdoption {
   [key: string]: string;
 }
 
+type MockDog = ReturnType<typeof dogProfileWrites> & Pick<DogProps,
+  "documentId" | "revision" | "archivedAt" | "purgeAfter" | "archiveReason" | "archivedBy"
+  | "adoptionCountedAt" | "schemaVersion" | "updatedAt" | "publishedAt"
+> & { retainedPhotoUrls?: string[] };
+
 interface MockState {
   migrations: MigrationOverview;
   systemSettings: SystemSettings & { revision?: string };
-  dogs: DogProps[];
+  dogs: MockDog[];
   recyclePoints: RecyclePoint[];
   adoptions: MockAdoption[];
   notification: AdminNotification | null;
@@ -70,11 +76,9 @@ function createInitialState(): MockState {
     systemSettings: { acceptingApplications: true, revision: "2026-01-01T00:00:00.000Z" },
     dogs: [
       {
-        id: 103,
         documentId: "mock-dog-103",
         revision: "2026-01-01T00:00:00.000Z",
         publicationStatus: "published",
-        schemaVersion: 1,
         publishedAt: "2026-01-01T00:00:00.000Z",
         nome: "Simba",
         idade: "3 anos",
@@ -89,11 +93,9 @@ function createInitialState(): MockState {
         descricaoCompleta: "Gosta de passeios, carinho e companhia.",
       },
       {
-        id: 102,
         documentId: "mock-dog-102",
         revision: "2026-01-01T00:00:00.000Z",
         publicationStatus: "published",
-        schemaVersion: 1,
         publishedAt: "2026-01-01T00:00:00.000Z",
         nome: "Amora",
         idade: "8 meses",
@@ -108,11 +110,9 @@ function createInitialState(): MockState {
         descricaoCompleta: "Está aprendendo a passear na guia.",
       },
       {
-        id: 101,
         documentId: "mock-dog-101",
         revision: "2026-01-01T00:00:00.000Z",
         publicationStatus: "published",
-        schemaVersion: 1,
         publishedAt: "2026-01-01T00:00:00.000Z",
         nome: "Bento",
         idade: "9 anos",
@@ -126,7 +126,10 @@ function createInitialState(): MockState {
         instaLink: "",
         descricaoCompleta: "Prefere uma rotina tranquila e muitos cochilos.",
       },
-    ],
+    ].map(({ documentId, revision, publishedAt, ...input }) => ({
+      ...dogProfileWrites(dogInputSchema.parse(input), new Date(publishedAt)),
+      documentId, revision, publishedAt, schemaVersion: DOG_DOCUMENT_SCHEMA_VERSION,
+    })),
     recyclePoints: [
       {
         id: "eco-morumbi", revision: "2026-01-01T00:00:00.000Z",
@@ -435,7 +438,7 @@ async function handleDogs(
       const asOf = new Date();
       return mockPage(request, state.dogs.filter((dog) =>
         isDogArchived(dog) === (listState === "archived")
-      ).map(dog => ({ ...dog, ...readDogPresentation(dog, asOf) })), `dogs:${listState}`);
+      ).map(dog => readDogPresentation(dog, asOf)), `dogs:${listState}`);
     }
     if (request.method !== "POST") return methodNotAllowed(["GET", "POST"]);
 
@@ -460,22 +463,21 @@ async function handleDogs(
   if (!operation && !["GET", "PATCH", "DELETE"].includes(request.method)) {
     return methodNotAllowed(["GET", "PATCH", "DELETE"]);
   }
-  const matches = state.dogs.flatMap((dog, index) =>
-    (routeId.startsWith("doc:") ? dog.documentId === routeId.slice(4) : dog.id === Number(routeId)) ? [index] : []
-  );
-  if (matches.length > 1) return jsonResponse({ error: "O identificador antigo corresponde a mais de uma ficha." }, 409);
-  const index = matches[0] ?? -1;
+  if (!/^doc:[A-Za-z0-9_-]{1,128}$/.test(routeId)) {
+    return jsonResponse({ error: "Use o ID do documento para acessar a ficha." }, 400);
+  }
+  const index = state.dogs.findIndex((dog) => dog.documentId === routeId.slice(4));
   if (index < 0) return jsonResponse({ error: "Dog not found." }, 404);
   const id = state.dogs[index].documentId;
 
+  if (!supportsDogDocumentVersion(state.dogs[index])) {
+    return jsonResponse({ error: "A versão dos dados do cão não é compatível com esta aplicação." }, 409);
+  }
   if (request.method === "GET") {
     const dog = state.dogs[index];
-    const response = jsonResponse({ ...dog, ...readDogPresentation(dog, new Date()) });
+    const response = jsonResponse(readDogPresentation(dog, new Date()));
     response.headers.set("ETag", `"${state.dogs[index].revision}"`);
     return response;
-  }
-  if (!supportsDocumentVersion(state.dogs[index], DOG_DOCUMENT_SCHEMA_VERSION)) {
-    return jsonResponse({ error: "A ficha usa uma versão de dados mais recente ou inválida." }, 409);
   }
   if (request.method === "PATCH") {
     if (isDogArchived(state.dogs[index])) {
@@ -492,19 +494,24 @@ async function handleDogs(
     const asOf = new Date();
     const previous = state.dogs[index];
     const presented = readDogProfile({ ...previous }, asOf);
-    const merged = dogInputSchema.safeParse({ ...presented, ...parsedUpdate.data });
+    const patch = parsedUpdate.data;
+    const merged = dogInputSchema.safeParse({
+      ...presented,
+      ...patch,
+      ...(patch.cor !== undefined && patch.cor !== presented.cor && patch.appearanceLabel === undefined
+        ? { appearanceLabel: undefined }
+        : {}),
+    });
     if (!merged.success) return validationErrorResponse(merged.error.issues[0]?.message ?? "Ficha incompleta.");
-    const removedPhotos = parsedUpdate.data.fotos
-      ? previous.fotos.filter((photo) => !parsedUpdate.data.fotos?.includes(photo))
-      : [];
-    const retainedPhotos = Array.from(new Set([...(previous.retainedPhotos ?? []), ...removedPhotos]));
-    const updatedDog = {
-      ...previous, ...dogProfileWrites(merged.data, asOf, presented, parsedUpdate.data.reassessAge),
+    const updatedDog: MockDog = {
+      ...previous, ...dogProfileWrites(merged.data, asOf, previous, patch.reassessAge),
       ...publicationMetadata(previous, merged.data.publicationStatus),
-      schemaVersion: DOG_DOCUMENT_SCHEMA_VERSION,
       revision: nextDogRevision(previous),
-      retainedPhotos, retainedPhotoUrls: retainedPhotos,
     };
+    if (patch.fotos) {
+      const removedPhotos = previous.photoUrls.filter((photo) => !merged.data.fotos.includes(photo));
+      updatedDog.retainedPhotoUrls = [...new Set([...(previous.retainedPhotoUrls ?? []), ...removedPhotos])];
+    }
     state.dogs[index] = updatedDog;
     recordMutation(request, `dogs/${id}`);
     return jsonResponse({ ok: true });
@@ -565,16 +572,20 @@ async function handleDogs(
   return methodNotAllowed(operation ? ["POST"] : ["GET", "PATCH"]);
 }
 
-function readDogPresentation(dog: DogProps, asOf: Date) {
-  const { idade, ageDisplay, ageEstimate, appearanceLabel } = readDogProfile({ ...dog }, asOf);
-  return { idade, ageDisplay, ageEstimate, appearanceLabel };
+function readDogPresentation(dog: MockDog, asOf: Date) {
+  const profile = readDogProfile(dog, asOf);
+  return {
+    ...Object.fromEntries(DOG_LIST_FIELDS.map((field) => [field, profile[field]])),
+    documentId: dog.documentId,
+    revision: dog.revision,
+  };
 }
 
-function nextDogRevision(dog: DogProps): string {
+function nextDogRevision(dog: MockDog): string {
   return new Date(Math.max(Date.now(), Date.parse(dog.revision ?? "") + 1)).toISOString();
 }
 
-function mockDogPrecondition(request: Request, dog: DogProps, legacyRevision?: string): Response | null {
+function mockDogPrecondition(request: Request, dog: MockDog, legacyRevision?: string): Response | null {
   const actual = dog.revision;
   const expected = request.headers.get("If-Match") ?? (legacyRevision ? `"${legacyRevision}"` : null);
   if (!expected) return jsonResponse({ error: "Recarregue a ficha e revise antes de tentar novamente." }, 428);
@@ -690,11 +701,11 @@ async function handleMedia(request: Request, operation: string): Promise<Respons
   if (operation === "delete") {
     if (request.method !== "POST") return methodNotAllowed(["POST"]);
     const { imageUrl } = await readJson<{ imageUrl?: unknown }>(request);
-    if (state.dogs.some(dog => !supportsDocumentVersion(dog, DOG_DOCUMENT_SCHEMA_VERSION))) {
+    if (state.dogs.some(dog => !supportsDogDocumentVersion(dog))) {
       return jsonResponse({ error: "Atualize a aplicação antes de excluir imagens de fichas com versões de dados mais recentes ou inválidas." }, 409);
     }
     if (state.dogs.some((dog) =>
-      dog.fotos.includes(String(imageUrl)) || dog.retainedPhotos?.includes(String(imageUrl))
+      dog.photoUrls.includes(String(imageUrl)) || dog.retainedPhotoUrls?.includes(String(imageUrl))
     )) {
       return jsonResponse({ error: "Image is linked to a dog." }, 409);
     }

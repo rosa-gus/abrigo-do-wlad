@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import { useDropzone } from "react-dropzone";
 import { Images, PawPrint, Tags, UploadCloud, X } from "lucide-react";
 import { Button } from "@jaci/ui/Button";
+import { Checkbox } from "@jaci/ui/Checkbox";
 import { Field, Input, Textarea } from "@jaci/ui/Field";
 import * as SelectComponent from "@jaci/ui/Select";
 import {
@@ -19,6 +20,7 @@ import {
 } from "../../types/dogs";
 import {
   dogAgeCategorySchema,
+  dogAgeReferenceDate,
   dogHealthStatusSchema,
   dogInputSchema,
   dogInputWithPreservedAgeSchema,
@@ -48,7 +50,7 @@ type DogPhoto =
 
 interface DogFormProps {
   initialData?: DogProps;
-  onSubmit: (data: DogInput, reassessAge?: true) => Promise<void>;
+  onSubmit: (data: DogInput) => Promise<void>;
   title: string;
   buttonLabel: string;
 }
@@ -85,7 +87,9 @@ export function DogForm({ initialData, onSubmit, title, buttonLabel }: DogFormPr
   const initialAge = parseDogAge(initialData?.idade ?? "");
   const [ageRange, setAgeRange] = useState(initialAge?.range ?? "");
   const [ageUnit, setAgeUnit] = useState<DogAgeUnit>(initialAge?.unit ?? "anos");
-  const [reassessAge, setReassessAge] = useState(false);
+  const initialReferenceDate = initialData?.ageEstimate?.estimatedOn ?? "";
+  const [selectedReferenceDate, setSelectedReferenceDate] = useState(initialReferenceDate);
+  const [useToday, setUseToday] = useState(!initialData);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState("");
 
@@ -117,8 +121,10 @@ export function DogForm({ initialData, onSubmit, title, buttonLabel }: DogFormPr
   const currentExistingPhotoUrls = photos.flatMap(photo =>
     photo.kind === "existing" ? [photo.url] : []
   );
+  const hasAgeEstimate = parseDogAge(formData.idade) !== null;
+  const referenceDate = useToday ? dogAgeReferenceDate(new Date()) : selectedReferenceDate;
   const isDirty = !areFormValuesEqual(createDogDetailsInput(initialData), formData)
-    || reassessAge
+    || (hasAgeEstimate && referenceDate !== initialReferenceDate)
     || photos.some(photo => photo.kind === "local")
     || !areFormValuesEqual(initialPhotoUrls, currentExistingPhotoUrls);
   const legacyAge = initialData?.idade
@@ -243,11 +249,17 @@ export function DogForm({ initialData, onSubmit, title, buttonLabel }: DogFormPr
 
   const save = async (publicationStatus: PublicationStatus) => {
     if (isSubmitting) return;
+    const currentReferenceDate = useToday ? dogAgeReferenceDate(new Date()) : selectedReferenceDate;
+    const ageEstimatedOn = hasAgeEstimate ? currentReferenceDate : undefined;
+    if (ageEstimatedOn === "") {
+      setErrorInfo({ show: true, message: "Informe a data da estimativa de idade." });
+      return;
+    }
     const inputSchema = legacyAge && formData.idade === legacyAge
       && (publicationStatus === "draft" || initialData?.publicationStatus === "published")
       ? dogInputWithPreservedAgeSchema
       : dogInputSchema;
-    const validatedDetails = inputSchema.safeParse({ ...formData, publicationStatus, fotos: [] });
+    const validatedDetails = inputSchema.safeParse({ ...formData, ageEstimatedOn, publicationStatus, fotos: [] });
     if (!validatedDetails.success) {
       setErrorInfo({
         show: true,
@@ -288,8 +300,7 @@ export function DogForm({ initialData, onSubmit, title, buttonLabel }: DogFormPr
       });
 
       setUploadProgress("Salvando dados...");
-      if (reassessAge) await onSubmit(finalData, true);
-      else await onSubmit(finalData);
+      await onSubmit(finalData);
 
       setSavedStatus(publicationStatus);
       setConfirmUnpublish(false);
@@ -366,74 +377,93 @@ export function DogForm({ initialData, onSubmit, title, buttonLabel }: DogFormPr
           title="Dados principais"
           description="Identificação e perfil básico do animal."
         >
-          <div className={styles.row}>
-            <Field controlId="dog-name" label="Nome" required>
-              <Input
-                maxLength={120}
-                value={formData.nome}
-                onChange={e => setFormData({...formData, nome: e.target.value})}
-              />
-            </Field>
-            <Field
-              controlId="dog-age"
-              label="Idade ou faixa estimada"
-              required
-              description={(
-                <>
-                  <span>Digite somente um número ou uma faixa com hífen.</span>
-                  {initialData?.ageEstimate && (
-                    <span> Referência da estimativa: {initialData.ageEstimate.estimatedOn.split("-").reverse().join("/")}.</span>
-                  )}
-                  {legacyAge && (
-                    <span className={styles.legacyValue} role="status">
-                      Valor anterior: “{legacyAge}”. Informe uma nova estimativa para ativar a atualização automática.
-                    </span>
-                  )}
-                </>
-              )}
-            >
-              <div className={styles.ageControl}>
-                <Input
-                  pattern="[0-9]+(?:-[0-9]+)?"
-                  maxLength={7}
-                  className={styles.ageValueInput}
-                  placeholder="Ex: 2 ou 2-3"
-                  value={ageRange}
-                  onBlur={normalizeAgeRange}
-                  onChange={event => handleAgeRangeChange(event.target.value)}
-                />
-                <SelectComponent.Select
-                  value={ageUnit}
-                  onValueChange={handleAgeUnitChange}
-                >
-                  <SelectComponent.SelectTrigger
-                    aria-label="Unidade da idade"
-                    className={styles.ageUnitTrigger}
+          <Field controlId="dog-name" label="Nome" required>
+            <Input
+              maxLength={120}
+              value={formData.nome}
+              onChange={e => setFormData({...formData, nome: e.target.value})}
+            />
+          </Field>
+          <div className={styles.ageEstimate} role="group" aria-labelledby="dog-age-estimate-title">
+            <h3 id="dog-age-estimate-title" className={styles.ageEstimateTitle}>Idade do cão</h3>
+            <div className={styles.ageFields}>
+              <Field
+                controlId="dog-age"
+                label="Quantos anos ou meses ele tem?"
+                required
+                description={(
+                  <>
+                    <span>Se não souber ao certo, pode indicar uma faixa. Digite 2-3 e escolha anos, por exemplo.</span>
+                    {legacyAge && (
+                      <span className={styles.legacyValue} role="status">
+                        Valor anterior: “{legacyAge}”. Informe uma nova estimativa para ativar a atualização automática.
+                      </span>
+                    )}
+                  </>
+                )}
+              >
+                <div className={styles.ageControl}>
+                  <Input
+                    pattern="[0-9]+(?:-[0-9]+)?"
+                    maxLength={7}
+                    className={styles.ageValueInput}
+                    placeholder="Ex: 2 ou 2-3"
+                    value={ageRange}
+                    onBlur={normalizeAgeRange}
+                    onChange={event => handleAgeRangeChange(event.target.value)}
+                  />
+                  <SelectComponent.Select
+                    value={ageUnit}
+                    onValueChange={handleAgeUnitChange}
                   >
-                    <SelectComponent.SelectValue>
-                      {ageUnit === "anos"
-                        ? ageRange === "1" ? "ano" : "anos"
-                        : ageRange === "1" ? "mês" : "meses"}
-                    </SelectComponent.SelectValue>
-                  </SelectComponent.SelectTrigger>
-                  <SelectComponent.SelectContent className={styles.ageUnitContent}>
-                    <SelectComponent.SelectItem value="anos">
-                      {ageRange === "1" ? "ano" : "anos"}
-                    </SelectComponent.SelectItem>
-                    <SelectComponent.SelectItem value="meses">
-                      {ageRange === "1" ? "mês" : "meses"}
-                    </SelectComponent.SelectItem>
-                  </SelectComponent.SelectContent>
-                </SelectComponent.Select>
-              </div>
-            </Field>
+                    <SelectComponent.SelectTrigger
+                      aria-label="Unidade da idade"
+                      className={styles.ageUnitTrigger}
+                    >
+                      <SelectComponent.SelectValue>
+                        {ageUnit === "anos"
+                          ? ageRange === "1" ? "ano" : "anos"
+                          : ageRange === "1" ? "mês" : "meses"}
+                      </SelectComponent.SelectValue>
+                    </SelectComponent.SelectTrigger>
+                    <SelectComponent.SelectContent className={styles.ageUnitContent}>
+                      <SelectComponent.SelectItem value="anos">
+                        {ageRange === "1" ? "ano" : "anos"}
+                      </SelectComponent.SelectItem>
+                      <SelectComponent.SelectItem value="meses">
+                        {ageRange === "1" ? "mês" : "meses"}
+                      </SelectComponent.SelectItem>
+                    </SelectComponent.SelectContent>
+                  </SelectComponent.Select>
+                </div>
+              </Field>
+              <Field
+                controlId="dog-age-date"
+                label="Em que dia ele tinha essa idade?"
+                description="O site usa essa data para atualizar a idade com o passar do tempo."
+                required={hasAgeEstimate}
+              >
+                <div className={styles.ageDateControl}>
+                  <Input
+                    type="date"
+                    className={styles.ageDateInput}
+                    value={referenceDate}
+                    onChange={event => {
+                      setSelectedReferenceDate(event.target.value);
+                      setUseToday(false);
+                    }}
+                  />
+                  <Checkbox
+                    checked={useToday}
+                    aria-controls="dog-age-date"
+                    onChange={event => setUseToday(event.target.checked)}
+                  >
+                    Usar hoje
+                  </Checkbox>
+                </div>
+              </Field>
+            </div>
           </div>
-          {initialData?.ageEstimate && initialData.idade === formData.idade && (
-            <label>
-              <input type="checkbox" checked={reassessAge} onChange={event => setReassessAge(event.target.checked)} />
-              Registrar a mesma faixa como uma nova estimativa feita hoje
-            </label>
-          )}
           <div className={styles.row}>
             <Field controlId="dog-age-category" label="Categoria">
               <SelectComponent.Select

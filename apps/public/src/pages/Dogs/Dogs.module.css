@@ -132,6 +132,15 @@
   gap: 0.5rem;
 }
 
+.loadingFilterHeading {
+  width: min(100%, 320px);
+}
+
+.loadingFilterHeading > *,
+.loadingFilterMeta {
+  max-width: 100%;
+}
+
 .loadingTagFilter {
   width: 100%;
   height: 5.75rem;

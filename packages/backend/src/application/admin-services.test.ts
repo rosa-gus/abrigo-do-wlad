@@ -11,19 +11,21 @@ function dogRepository(document: VersionedDocument): DogRepository {
     list: vi.fn().mockResolvedValue({ items: [document], nextCursor: null }),
     find: vi.fn().mockResolvedValue(document), commit: vi.fn().mockResolvedValue({ updateTime: revision }),
     archive: vi.fn().mockResolvedValue(undefined), restore: vi.fn().mockResolvedValue(undefined),
-    inventory: vi.fn().mockResolvedValue([document]),
   };
 }
 function projection(): DogProjection {
   return { refreshFeed: vi.fn(), refreshHero: vi.fn(), saveTombstone: vi.fn().mockResolvedValue(undefined), deleteTombstone: vi.fn().mockResolvedValue(undefined) };
 }
 function dog(data: Record<string, unknown> = {}): VersionedDocument {
-  return { id: "dog1", name: "dogs/dog1", updateTime: revision, data: { nome: "Luna", publicationStatus: "draft", ...data } };
+  return { id: "dog1", name: "dogs/dog1", updateTime: revision, data: { name: "Luna", schemaVersion: 2, publicationStatus: "draft", ...data } };
 }
 
 test("dog detail explicitly selects its administrative DTO and hides future persistence fields", async () => {
   const service = createDogService(dogRepository(dog({ privateMaintenanceToken: "hidden", publicSlug: "luna" })), projection(), () => "unused");
-  expect(await service.detail("doc:dog1")).toEqual({ nome: "Luna", publicationStatus: "draft", publicSlug: "luna", documentId: "dog1", revision });
+  const detail = await service.detail("doc:dog1");
+  expect(detail).toMatchObject({ nome: "Luna", publicationStatus: "draft", publicSlug: "luna", documentId: "dog1", revision });
+  expect(detail).not.toHaveProperty("privateMaintenanceToken");
+  expect(detail).not.toHaveProperty("name");
 });
 
 test("an obsolete observed revision never reaches the dog write port", async () => {

@@ -328,21 +328,22 @@ describe("WizardForm", () => {
     const observations = screen.getByRole("textbox", { name: /^10\.3\. Espaço para observações/ });
     const callout = screen.getByRole("note", { name: "IMPORTANTE!" });
     const warning = screen.getByRole("heading", { name: "IMPORTANTE!" });
-    const term = screen.getByRole("radiogroup", { name: /^10\.4\. Concorda com o termo acima/ });
+    const term = screen.getByRole("checkbox", { name: /^10\.4\. Concorda com o termo acima/ });
     expect(callout).toContainElement(warning);
     expect(callout).not.toContainElement(term);
     expect(observations.compareDocumentPosition(warning) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(warning.compareDocumentPosition(term) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     const submit = screen.getByRole("button", { name: "Enviar Respostas" });
-    chooseRadio(/Concorda com o termo acima/, "Não");
+    expect(term).toBeChecked();
+    fireEvent.click(term);
     expect(submit).toBeDisabled();
     expect(submit).toHaveAccessibleDescription("Para enviar a candidatura, é preciso concordar com o termo acima.");
     fireEvent.submit(submit.closest("form")!);
     expect(execute).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
 
-    chooseRadio(/Concorda com o termo acima/, "Sim");
+    fireEvent.click(term);
     expect(submit).toBeEnabled();
     expect(submit).not.toHaveAttribute("aria-describedby");
   });

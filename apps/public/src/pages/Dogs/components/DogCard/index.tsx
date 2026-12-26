@@ -1,4 +1,5 @@
 import { BriefcaseMedical, ChevronRight, LoaderCircle, PawPrint } from "lucide-react";
+import { ApproximateAge } from "@jaci/ui/ApproximateAge";
 import { Card, CardTitle } from "@jaci/ui/Card";
 import { Separator } from "@jaci/ui/Separator";
 import { getOptimizedImageUrl } from "@abrigo/media/cloudinary";
@@ -54,7 +55,7 @@ export function DogCard({ data, onClick, isLoading }: DogCardProps) {
         <p className={styles.facts}>
           <span>{data.sexo}</span>
           <Separator orientation="vertical" />
-          <span>{data.idade}</span>
+          <ApproximateAge value={data.idade} compact />
         </p>
         <p className={styles.health}>
           <BriefcaseMedical size={16} aria-hidden="true" />

@@ -68,7 +68,7 @@ function createDogPageEnv(): AppEnv {
 
 function currentDogFeed() {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     version: "2026-08-28",
     generatedAt: "2026-08-28T14:00:00.000Z",
     dogs: [
@@ -76,16 +76,17 @@ function currentDogFeed() {
         id: "dog-1",
         publicSlug: "pacoca",
         nome: "Paçoca",
-        idade: "2 anos",
+        idade: "aproximadamente 2 anos",
         cateIdade: "adulto",
         sexo: "Macho",
         temperamento: "Dócil",
-        tags: ["dócil"],
-        status: "Disponível para Adoção",
+        tags: ["docil"],
+        status: "Vacinado e Castrado",
         fotos: [
           "https://res.cloudinary.com/demo/image/upload/v1/dogs/pacoca.png",
         ],
         cor: "caramelo",
+        appearanceLabel: "Caramelo (Patrimônio Nacional)",
         descricaoCompleta: "Carinhoso, brincalhão e pronto para uma família.",
       },
     ],
@@ -127,7 +128,15 @@ describe("Worker app runtime", () => {
     await env.KV.delete("dogs-public-slug:id:dog-1");
     vi.spyOn(FirestoreRestClient.prototype, "getDocument").mockImplementation(async path => ({
       id: path.split("/").at(-1)!, name: path,
-      data: { ...currentDogFeed().dogs[0], publicationStatus: "published" },
+      data: {
+        schemaVersion: 3, publicationStatus: "published",
+        name: "Paçoca", lifeStage: "adult", sex: "male",
+        temperamentSummary: "Dócil", temperamentTraits: ["gentle"],
+        vaccinationStatus: "vaccinated", sterilizationStatus: "sterilized",
+        photoUrls: currentDogFeed().dogs[0].fotos, profileDescription: currentDogFeed().dogs[0].descricaoCompleta,
+        appearanceFilterKey: "caramelo", appearanceLabel: "Caramelo (Patrimônio Nacional)",
+        ageEstimate: { minMonths: 24, maxMonths: 24, estimatedOn: "2099-01-01", referenceSource: "recorded" },
+      },
     }));
     blockedFetch.mockClear();
     vi.stubGlobal("fetch", blockedFetch);
@@ -155,7 +164,7 @@ describe("Worker app runtime", () => {
     expect(await env.KV.get("dogs-feed:current")).toBeNull();
   });
 
-  it("reads the hero dog through local KV and projects its legacy profile", async () => {
+  it("reads the hero dog through local KV and projects canonical Firestore fields", async () => {
     await env.KV.put(
       "hero-dog",
       JSON.stringify({ id: "hero-runtime", nome: "Bidu" }),
@@ -172,8 +181,6 @@ describe("Worker app runtime", () => {
       data: {
         ...currentDogFeed().dogs[0],
         id: "hero-runtime",
-        tags: ["docil"],
-        appearanceLabel: "Caramelo (Patrimônio Nacional)",
       },
     });
   });

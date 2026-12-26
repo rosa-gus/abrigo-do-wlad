@@ -55,7 +55,6 @@ export function createDogRepository(
         expectedUpdateTime: document.updateTime,
       });
     },
-    inventory: () => getClient().listDocuments("dogs"),
   };
 }
 export function createRecycleRepository(
