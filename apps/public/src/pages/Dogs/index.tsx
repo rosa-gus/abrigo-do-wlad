@@ -85,12 +85,13 @@ function DogFiltersSkeleton() {
     >
       <CardComponent.CardBody className={styles.filtersPanel}>
         <div className={styles.filterHeader}>
-          <div className={styles.filterHeading}>
+          <div className={`${styles.filterHeading} ${styles.loadingFilterHeading}`}>
             <Skeleton style={{ height: "28px", width: "220px" }} />
             <Skeleton style={{ height: "18px", width: "320px" }} />
           </div>
           <div className={styles.filterMeta}>
             <Skeleton
+              className={styles.loadingFilterMeta}
               style={{ height: "28px", width: "120px", borderRadius: "16px" }}
             />
           </div>
