@@ -753,7 +753,8 @@ async function routeMockAdminRequest(request: Request): Promise<Response> {
     if (url.pathname.endsWith("/plan")) {
       return jsonResponse({ counts: [{ id: "0001-publication-status", scanned, changes: 0 }], cursor: null });
     }
-    state.migrations.migrations = state.migrations.migrations.map(m => ({ ...m, status: "completed", scanned, attempts: m.attempts + 1 }));
+    const finishedAt = new Date().toISOString();
+    state.migrations.migrations = state.migrations.migrations.map(m => ({ ...m, status: "completed", scanned, attempts: m.attempts + 1, finishedAt }));
     recordMutation(request, "_migrations");
     return jsonResponse(state.migrations);
   }

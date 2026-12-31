@@ -4,16 +4,18 @@ import type { CloudflareEnv } from "../env";
 import { jsonResponse } from "../env";
 import { getKvStore } from "../kv";
 import { acquireFeedPublicationLease, promoteFeedSnapshot, currentFeedSnapshotVersion, PublicationBusyError } from "./publication-state";
-import { isDogArchived } from "@abrigo/domain/dogs/archive";
 import { readDogProfile } from "@abrigo/domain/dogs/profile";
 import { supportsDogDocumentVersion } from "@abrigo/domain/document-schema";
-import { isPublished } from "@abrigo/domain/publication";
 import {
   ensureDogPublicSlug,
   isValidDogPublicSlug,
 } from "./public-slug";
 
 const DOGS_COLLECTION = "dogs";
+const VISIBLE_DOG_FILTERS = [
+  { fieldPath: "publicationStatus", op: "EQUAL", value: "published" },
+  { fieldPath: "archivedAt", op: "EQUAL", value: null },
+] as const;
 const CURRENT_FEED_KEY = "dogs-feed:current";
 const FEED_KEY_PREFIX = "dogs-feed:";
 const FEED_SCHEMA_VERSION = 3;
@@ -189,9 +191,9 @@ export async function updateDogFeed(
   const source = options.source ?? createFirestoreClient(env);
   const documents = await source.listDocuments<Record<string, unknown>>(
     DOGS_COLLECTION,
+    { filters: VISIBLE_DOG_FILTERS },
   );
   const sourceDogs = documents.flatMap((document) => {
-    if (isDogArchived(document.data) || !isPublished(document.data)) return [];
     const dog = toPublicDog(document, now);
     return dog ? [dog] : [];
   });
@@ -263,10 +265,11 @@ export async function getCurrentDogFeed(env: CloudflareEnv): Promise<DogFeed> {
 // Check the source on every public read, including old pagination snapshots.
 // A failed check must never fall back to a formerly public copy.
 export async function filterVisibleDogFeed(env: CloudflareEnv, feed: DogFeed): Promise<DogFeed> {
-  const documents = await createFirestoreClient(env).listDocuments("dogs");
-  const visibleIds = new Set(documents.filter(({ data }) =>
-    isPublished(data) && !isDogArchived(data)
-  ).map(({ id }) => id));
+  const documents = await createFirestoreClient(env).listDocuments(DOGS_COLLECTION, {
+    filters: VISIBLE_DOG_FILTERS,
+    select: ["__name__"],
+  });
+  const visibleIds = new Set(documents.map(({ id }) => id));
   return { ...feed, dogs: feed.dogs.filter(dog => visibleIds.has(dog.id)) };
 }
 

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { MigrationsPanel } from "./MigrationsPanel";
 import { applyMigrationBatch, getMigrations, planMigrationPage } from "../../services/migrations";
@@ -18,6 +18,51 @@ beforeEach(() => {
   vi.mocked(getMigrations).mockResolvedValue(overview);
   vi.mocked(planMigrationPage).mockResolvedValue({ counts: [{ id: "0001-publication-status", scanned: 2, changes: 2 }], cursor: null });
   vi.mocked(applyMigrationBatch).mockResolvedValue({ ...overview, migrations: overview.migrations.map(m => ({ ...m, status: "completed", scanned: 2, changed: 2 })) });
+});
+
+test("pending and interrupted migrations take priority over collapsed history", async () => {
+  const [base] = overview.migrations;
+  vi.mocked(getMigrations).mockResolvedValue({ ...overview, migrations: [
+    { ...base, id: "0001-concluida", status: "completed", scanned: 2, changed: 1, attempts: 1 },
+    { ...base, id: "0002-pendente" },
+    { ...base, id: "0003-falhou", status: "failed", scanned: 1, changed: 1, attempts: 1 },
+    { ...base, id: "0004-pendente" },
+  ] });
+  render(<MigrationsPanel />);
+
+  const active = await screen.findByRole("list", { name: "Migrações pendentes" });
+  expect(within(active).getAllByRole("heading").map(heading => heading.textContent)).toEqual([
+    "0003-falhou", "0002-pendente", "0004-pendente",
+  ]);
+  expect(within(active).getByText(/Progresso confirmado/)).toBeInTheDocument();
+  const historySummary = screen.getByText("Ver histórico (1)");
+  const disclosure = historySummary.closest("details");
+  expect(disclosure).not.toHaveAttribute("open");
+
+  fireEvent.click(historySummary);
+  expect(disclosure).toHaveAttribute("open");
+  const history = screen.getByRole("list", { name: "Histórico de migrações" });
+  expect(within(history).getByRole("heading", { name: "0001-concluida" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Atualizar histórico" }));
+  expect(getMigrations).toHaveBeenCalledTimes(2);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Atualizar histórico" })).toBeEnabled());
+});
+
+test("an up-to-date panel displays only the latest migration with its completion date", async () => {
+  const [base] = overview.migrations;
+  const finishedAt = "2026-12-26T15:00:00Z";
+  vi.mocked(getMigrations).mockResolvedValue({ ...overview, migrations: [
+    { ...base, status: "completed" },
+    { ...base, id: "0002-mais-recente", status: "completed", finishedAt },
+  ] });
+  render(<MigrationsPanel />);
+
+  const latest = await screen.findByRole("list", { name: "Última migração concluída" });
+  expect(within(latest).getByRole("heading", { name: "0002-mais-recente" })).toBeInTheDocument();
+  expect(latest.querySelector("time")).toHaveAttribute("datetime", finishedAt);
+  expect(within(latest).queryByRole("heading", { name: base.id })).not.toBeInTheDocument();
+  expect(screen.getByText("Ver histórico (1)").closest("details")).not.toHaveAttribute("open");
+  expect(screen.queryByRole("button", { name: "Simular migrações" })).not.toBeInTheDocument();
 });
 
 test("production application requires completed preview and explicit confirmation, then continues bounded calls", async () => {

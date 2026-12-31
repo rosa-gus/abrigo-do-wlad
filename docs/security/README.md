@@ -8,8 +8,8 @@ chaves de descriptografia ou secrets do Cloudinary.
 Esta referência descreve os contratos, invariantes e verificações operacionais
 do backend. A organização dos pacotes está na [arquitetura do backend](backend-architecture.md).
 Configuração local, rotas e comandos do painel estão no
-[README administrativo](../../apps/admin/README.md); o executor de migrações está
-em [Migrações do Firestore](../firestore-migrations.md).
+[README administrativo](../../apps/admin/README.md), que inclui o
+[checklist de migrações do Firestore](../../apps/admin/README.md#migrações-do-firestore).
 
 ## Autenticação e autorização
 

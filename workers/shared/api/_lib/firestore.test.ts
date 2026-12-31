@@ -571,7 +571,7 @@ test("listDocuments and field lookup build bounded structured queries", async ()
   });
 });
 
-test("listDocuments paginates beyond Firestore's per-query limit", async () => {
+test("listDocuments keeps its filter and projected cursor field across query pages", async () => {
   const bodies: Record<string, unknown>[] = [];
   const firstPage = Array.from({ length: 500 }, (_, index) => ({
     document: {
@@ -597,14 +597,31 @@ test("listDocuments paginates beyond Firestore's per-query limit", async () => {
   });
 
   const documents = await client.listDocuments<{ nome: string }>("dogs", {
+    filters: [
+      { fieldPath: "publicationStatus", op: "EQUAL", value: "published" },
+      { fieldPath: "archivedAt", op: "EQUAL", value: null },
+    ],
     orderBy: "nome",
+    select: ["publicationStatus", "archivedAt"],
   });
 
   assert.equal(documents.length, 501);
   assert.equal(bodies.length, 2);
+  const { startAt, ...firstQuery } = bodies[1].structuredQuery as Record<string, unknown>;
+  assert.deepEqual(bodies[0], { structuredQuery: firstQuery });
+  assert.ok(startAt);
   assert.deepEqual(bodies[1], {
     structuredQuery: {
       from: [{ collectionId: "dogs" }],
+      where: { compositeFilter: { op: "AND", filters: [
+        { fieldFilter: {
+          field: { fieldPath: "publicationStatus" },
+          op: "EQUAL",
+          value: { stringValue: "published" },
+        } },
+        { unaryFilter: { op: "IS_NULL", field: { fieldPath: "archivedAt" } } },
+      ] } },
+      select: { fields: ["publicationStatus", "archivedAt", "nome"].map(fieldPath => ({ fieldPath })) },
       orderBy: [
         { field: { fieldPath: "nome" }, direction: "ASCENDING" },
         { field: { fieldPath: "__name__" }, direction: "ASCENDING" },
