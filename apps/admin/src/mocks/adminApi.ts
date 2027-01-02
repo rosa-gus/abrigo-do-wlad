@@ -128,7 +128,7 @@ function createInitialState(): MockState {
       },
     ].map(({ documentId, revision, publishedAt, ...input }) => ({
       ...dogProfileWrites(dogInputSchema.parse(input), new Date(publishedAt)),
-      documentId, revision, publishedAt, schemaVersion: DOG_DOCUMENT_SCHEMA_VERSION,
+      documentId, revision, publishedAt, schemaVersion: DOG_DOCUMENT_SCHEMA_VERSION, archivedAt: null,
     })),
     recyclePoints: [
       {
@@ -451,7 +451,14 @@ async function handleDogs(
     const input = parsedInput.data;
     const documentId = crypto.randomUUID();
     const asOf = new Date();
-    const dog = { ...dogProfileWrites(input, asOf), schemaVersion: DOG_DOCUMENT_SCHEMA_VERSION, documentId, revision: asOf.toISOString(), ...publicationMetadata({}, input.publicationStatus) };
+    const dog = {
+      ...dogProfileWrites(input, asOf),
+      schemaVersion: DOG_DOCUMENT_SCHEMA_VERSION,
+      archivedAt: null,
+      documentId,
+      revision: asOf.toISOString(),
+      ...publicationMetadata({}, input.publicationStatus),
+    };
     state.dogs.push(dog);
     recordMutation(request, `dogs/${documentId}`);
     return jsonResponse({ id: documentId, documentId }, 201);

@@ -394,7 +394,7 @@ export default function Dogs() {
         introAside={<LocationBadge />}
       />
 
-      <div className="container">
+      <div className={`container ${styles.contentContainer}`}>
         {!hasLoaded ? (
           <DogFiltersSkeleton />
         ) : (

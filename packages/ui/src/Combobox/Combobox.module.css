@@ -81,6 +81,10 @@
 }
 
 .empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
   padding: 1rem;
   color: var(--text-muted);
   font-size: 0.875rem;
