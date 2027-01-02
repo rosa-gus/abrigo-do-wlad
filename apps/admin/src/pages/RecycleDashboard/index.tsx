@@ -124,6 +124,7 @@ export default function RecycleDashboard() {
 
       <ListingFilters
         searchLabel="Buscar ponto de coleta"
+        searchIcon={<MapPin size={16} aria-hidden="true" />}
         searchPlaceholder="Zona, bairro ou nome..."
         searchValue={searchTerm}
         onSearchChange={value => {

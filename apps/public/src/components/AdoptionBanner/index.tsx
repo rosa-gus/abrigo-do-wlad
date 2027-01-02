@@ -2,6 +2,7 @@ import { ChevronRight, FilePenLine } from "lucide-react";
 import { Link } from "react-router";
 import { Card, CardBody, CardFooter } from "@jaci/ui/Card";
 import { Button } from "@jaci/ui/Button";
+import { useSystemSettings } from "@/hooks/useSystemSettings";
 import { analytics } from "@/utils/analytics";
 
 import dogSticker from "@/assets/stickers/fluent-emoji/dog.svg";
@@ -13,6 +14,9 @@ interface AdoptionBannerProps {
 }
 
 export function AdoptionBanner({ context = "home" }: AdoptionBannerProps) {
+  const { settings } = useSystemSettings();
+  if (settings?.acceptingApplications === false) return null;
+
   const isCatalog = context === "catalog";
 
   return (

@@ -1,3 +1,9 @@
+@media (min-width: 769px) {
+  .contentContainer:global(.container) {
+    max-width: 1264px;
+  }
+}
+
 .privacyContainer {
   display: grid;
   grid-template-columns: 1fr;

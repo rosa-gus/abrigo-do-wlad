@@ -16,6 +16,7 @@ import { ExternalLink } from "@/components/common/ExternalLink";
 import { Card, CardBody, CardContent, CardIcon, CardTitle } from "@jaci/ui/Card";
 import { ScrollArea } from "@jaci/ui/ScrollArea";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
+import { useSystemSettings } from "@/hooks/useSystemSettings";
 import { analytics } from "@/utils/analytics";
 import { shareDogProfile } from "@/utils/shareDog";
 import { DogPhotoGallery } from "./DogPhotoGallery";
@@ -24,6 +25,38 @@ interface ModalProps {
   dog: Dog | null;
   isOpen: boolean;
   onClose: () => void;
+}
+
+function DogAdoptionAction({ dogName }: { dogName: string }) {
+  const { settings } = useSystemSettings();
+  const isPaused = settings?.acceptingApplications === false;
+  const label = (
+    <>
+      <Lucide.Heart className={styles.interestHeart} size={18} aria-hidden="true" />
+      Tenho interesse em adotar
+    </>
+  );
+
+  return (
+    <footer className={styles.footer}>
+      {isPaused ? (
+        <button type="button" className={styles.interestLink} disabled>
+          {label}
+        </button>
+      ) : (
+        <Link
+          to={`/beta/formulario?pet=${encodeURIComponent(dogName)}`}
+          className={styles.interestLink}
+          onClick={() => analytics.trackConversionIntent("adopt_form")}
+        >
+          {label}
+        </Link>
+      )}
+      <p className={styles.adoptionNotice} role="status">
+        {isPaused && "As solicitações de adoção estão temporariamente pausadas."}
+      </p>
+    </footer>
+  );
 }
 
 export function DogModal({ dog: parentDog, isOpen, onClose }: ModalProps) {
@@ -183,16 +216,7 @@ export function DogModal({ dog: parentDog, isOpen, onClose }: ModalProps) {
             </div>
           </ScrollArea>
 
-          <footer className={styles.footer}>
-            <Link
-              to={`/beta/formulario?pet=${encodeURIComponent(dog.nome)}`}
-              className={styles.interestLink}
-              onClick={() => analytics.trackConversionIntent("adopt_form")}
-            >
-              <Lucide.Heart className={styles.interestHeart} size={18} aria-hidden="true" />
-              Tenho interesse em adotar
-            </Link>
-          </footer>
+          <DogAdoptionAction dogName={dog.nome} />
         </div>
       </DialogContent>
     </Dialog>

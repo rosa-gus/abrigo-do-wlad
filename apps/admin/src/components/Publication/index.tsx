@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from "react";
+import { FileText } from "lucide-react";
 import { Badge } from "@jaci/ui/Badge";
 import { Button } from "@jaci/ui/Button";
 import { Card, CardBody } from "@jaci/ui/Card";
@@ -65,7 +66,10 @@ export function PublicationFilter({ value, onChange, headerExtra }: {
   return (
     <div className={styles.filterField}>
       <div className={styles.filterHeader}>
-        <Label htmlFor={`${id}-publication-filter`} className={styles.filterLabel}>Publicação</Label>
+        <Label htmlFor={`${id}-publication-filter`} className={styles.filterLabel}>
+          <FileText size={16} aria-hidden="true" />
+          Publicação
+        </Label>
         {headerExtra}
       </div>
       <SelectComponent.Select value={value} onValueChange={onChange}>

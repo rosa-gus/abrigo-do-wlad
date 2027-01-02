@@ -156,6 +156,7 @@ export default function DogDashboard() {
 
       <ListingFilters
         searchLabel="Buscar por nome"
+        searchIcon={<Dog size={16} aria-hidden="true" />}
         searchPlaceholder="Buscar por nome..."
         searchValue={searchTerm}
         onSearchChange={value => {

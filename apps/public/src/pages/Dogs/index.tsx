@@ -154,7 +154,7 @@ function DogFiltersComponent({
         <header className={styles.filterHeader}>
           <div className={styles.filterHeading}>
             <h2 id="dog-filters-title">Encontre seu doguinho</h2>
-            <p>Combine características, idade e cor para refinar a busca.</p>
+            <p>Combine características, idade e aparência para refinar a busca.</p>
           </div>
 
           <div className={styles.filterMeta}>
@@ -171,7 +171,12 @@ function DogFiltersComponent({
         <div className={styles.filterControls}>
           <Field
             controlId="dog-tags-filter"
-            label="Características"
+            label={
+              <span className={styles.filterLabelContent}>
+                <Lucide.Tags size={16} aria-hidden="true" />
+                Características
+              </span>
+            }
             description="Selecione uma ou mais. Cada escolha refina os resultados."
             size="lg"
             className={styles.tagField}
@@ -193,7 +198,11 @@ function DogFiltersComponent({
 
           <div className={styles.secondaryFilters}>
             <div className={styles.ageFilter}>
-              <span id="dog-age-filter-label" className={styles.filterLabel}>
+              <span
+                id="dog-age-filter-label"
+                className={`${styles.filterLabel} ${styles.filterLabelContent}`}
+              >
+                <Lucide.CalendarDays size={16} aria-hidden="true" />
                 Idade
               </span>
               <ToggleGroup
@@ -217,7 +226,12 @@ function DogFiltersComponent({
 
             <Field
               controlId="dog-color-filter"
-              label="Cor"
+              label={
+                <span className={styles.filterLabelContent}>
+                  <Lucide.Dog size={16} aria-hidden="true" />
+                  Aparência
+                </span>
+              }
               className={styles.colorFilter}
             >
               <SelectComponent.Select
@@ -228,11 +242,11 @@ function DogFiltersComponent({
                   id="dog-color-filter"
                   className={styles.selectTrigger}
                 >
-                  <SelectComponent.SelectValue placeholder="Todas as cores" />
+                  <SelectComponent.SelectValue placeholder="Todas as aparências" />
                 </SelectComponent.SelectTrigger>
                 <SelectComponent.SelectContent>
                   <SelectComponent.SelectItem value="all">
-                    Todas as cores
+                    Todas as aparências
                   </SelectComponent.SelectItem>
                   {Object.entries(CORES_MAP).map(([key, label]) => (
                     <SelectComponent.SelectItem key={key} value={key}>
@@ -448,7 +462,7 @@ export default function Dogs() {
                   className={styles.emptyResults}
                   icon={<Lucide.SearchX />}
                   title="Nenhum doguinho encontrado"
-                  description="Tente remover uma característica ou ajustar os filtros de idade e cor."
+                  description="Tente remover uma característica ou ajustar os filtros de idade e aparência."
                   size="lg"
                 />
               )}
