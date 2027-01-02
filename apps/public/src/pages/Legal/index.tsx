@@ -68,7 +68,7 @@ export default function PrivacyPolicy() {
         labels={data.sections.map((s) => s.title)}
       />
       <Banner image={heroImage} title={data.title} description={data.description} />
-      <div className="container">
+      <div className={`container ${styles.contentContainer}`}>
         <div className={styles.privacyContainer}>
           <div className={styles.privacyText}>
             <p style={{ opacity: 0.8, fontSize: "0.875rem" }}>

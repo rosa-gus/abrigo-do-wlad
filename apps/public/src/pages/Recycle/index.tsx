@@ -371,7 +371,12 @@ export default function Recycle() {
                     <div className={styles.filterPanel}>
                       <Field
                         controlId="collection-point-search"
-                        label="Bairro ou nome do local"
+                        label={
+                          <span className={styles.filterLabelContent}>
+                            <Lucide.MapPin size={16} aria-hidden="true" />
+                            Bairro ou nome do local
+                          </span>
+                        }
                         description="Você também pode pesquisar pelo endereço."
                         size="lg"
                       >
@@ -386,7 +391,10 @@ export default function Recycle() {
                       </Field>
 
                       <div className={styles.zoneFilter}>
-                        <p className={styles.filterLabel}>Zona</p>
+                        <p className={`${styles.filterLabel} ${styles.filterLabelContent}`}>
+                          <Lucide.Map size={16} aria-hidden="true" />
+                          Zona
+                        </p>
                         <ToggleGroup
                           type="single"
                           value={selectedZone}

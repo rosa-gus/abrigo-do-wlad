@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { Badge } from "@jaci/ui/Badge";
 import { Button } from "@jaci/ui/Button";
 import { Card, CardBody } from "@jaci/ui/Card";
@@ -9,6 +9,7 @@ import styles from "./ListingFilters.module.css";
 
 interface ListingFiltersProps {
   searchLabel: string;
+  searchIcon: ReactNode;
   searchPlaceholder: string;
   searchValue: string;
   onSearchChange: (value: string) => void;
@@ -20,6 +21,7 @@ interface ListingFiltersProps {
 
 export function ListingFilters({
   searchLabel,
+  searchIcon,
   searchPlaceholder,
   searchValue,
   onSearchChange,
@@ -37,9 +39,14 @@ export function ListingFilters({
       role="region" aria-label="Busca e publicação">
       <CardBody className={styles.filtersBody}>
         <div className={styles.controls}>
-          <Field controlId={searchId} label={searchLabel}>
+          <Field controlId={searchId} label={
+            <span className={styles.filterLabel}>
+              {searchIcon}
+              {searchLabel}
+            </span>
+          }>
             <SearchField id={searchId} value={searchValue}
-              iconPlacement="outside"
+              iconPlacement="inside"
               placeholder={searchPlaceholder} onValueChange={onSearchChange} />
           </Field>
           <PublicationFilter value={publicationValue} onChange={onPublicationChange}

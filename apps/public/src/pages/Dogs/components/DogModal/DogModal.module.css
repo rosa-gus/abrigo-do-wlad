@@ -31,7 +31,32 @@
   top: .75rem;
   right: .75rem;
   display: flex;
-  gap: .25rem;
+  gap: .5rem;
+}
+
+@media (min-width: 768px) {
+  .profileActions {
+    right: 1.5rem;
+  }
+}
+
+.profileActions button {
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border-radius: 50%;
+  background-color: var(--overlay-dark);
+  color: var(--text-on-image);
+  backdrop-filter: var(--blur);
+}
+
+.profileActions button:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--overlay-dark) 80%, black);
+  color: var(--text-on-image);
+}
+
+.profileActions button:focus-visible {
+  outline-color: var(--text-on-image);
 }
 
 .details {
@@ -48,12 +73,7 @@
 }
 
 .details .modalScrollArea {
-  --scroll-shadow-top-height: 5rem;
-  --scroll-shadow-top-background: radial-gradient(
-    ellipse 8.25rem var(--scroll-shadow-top-height) at top right,
-    var(--profile-actions-gradient-color, var(--surface-card)) 78%,
-    transparent
-  );
+  --scroll-shadow-top-background: transparent;
 
   display: flex;
   flex: 1 1 auto;
@@ -182,6 +202,7 @@
 
 .interestLink {
   display: flex;
+  width: 100%;
   min-height: 2.75rem;
   align-items: center;
   justify-content: center;
@@ -196,8 +217,24 @@
   transition: var(--transition);
 }
 
-.interestLink:hover {
+.interestLink:hover:not(:disabled) {
   background-color: var(--action-hover);
+}
+
+.interestLink:disabled {
+  background-color: var(--surface-muted);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.adoptionNotice {
+  color: var(--text-muted);
+  font-size: .8125rem;
+  text-align: center;
+}
+
+.adoptionNotice:not(:empty) {
+  margin-top: .5rem;
 }
 
 .interestHeart {
@@ -210,7 +247,7 @@
 }
 
 @media (hover: hover) {
-  .interestLink:hover .interestHeart {
+  .interestLink:hover:not(:disabled) .interestHeart {
     fill-opacity: 1;
   }
 }
@@ -237,7 +274,7 @@
   }
 
   .details .modalScrollArea {
-    --profile-actions-gradient-color: color-mix(in srgb, var(--surface-card) 55%, transparent);
+    --scroll-shadow-top-background: linear-gradient(to bottom, var(--scroll-shadow), transparent);
   }
 
   .profileHeader .title {
