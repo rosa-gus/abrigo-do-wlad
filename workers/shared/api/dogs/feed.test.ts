@@ -17,6 +17,11 @@ import {
 
 afterEach(() => vi.restoreAllMocks());
 
+const visibilityFilters = [
+  { fieldPath: "publicationStatus", op: "EQUAL", value: "published" },
+  { fieldPath: "archivedAt", op: "EQUAL", value: null },
+];
+
 function dog(id: string, overrides: Partial<PublicDog> = {}): PublicDog {
   return {
     id,
@@ -69,7 +74,7 @@ function document(item: PublicDog): FirestoreDocument<Record<string, unknown>> {
     id,
     name: `projects/test/databases/(default)/documents/dogs/${id}`,
     data: {
-      schemaVersion: 3, publicationStatus: "published", name: item.nome,
+      schemaVersion: 4, publicationStatus: "published", archivedAt: null, name: item.nome,
       ageEstimate: { minMonths: 24, maxMonths: 24, estimatedOn: "2026-12-16", referenceSource: "migrationBaseline" },
       lifeStage: lifeStages[item.cateIdade], sex: "male", temperamentSummary: item.temperamento,
       temperamentTraits: item.tags.map(tag => traits[tag]), vaccinationStatus: "vaccinated", sterilizationStatus: "sterilized",
@@ -139,7 +144,11 @@ test("updateDogFeed stores a versioned daily feed before its current pointer", a
   const feed = await updateDogFeed(env, {
     now: new Date("2026-08-24T12:00:00.000Z"),
     source: {
-      async listDocuments() {
+      async listDocuments(collectionId, options) {
+        assert.equal(collectionId, "dogs");
+        assert.deepEqual(options, {
+          filters: visibilityFilters,
+        });
         return sourceDogs.map(document);
       },
     },
@@ -162,13 +171,11 @@ test("updateDogFeed stores a versioned daily feed before its current pointer", a
   );
 });
 
-test("updateDogFeed excludes archived dogs", async () => {
+test("updateDogFeed rebuilds from Firestore's visible dogs", async () => {
   const { env } = kvEnv();
   const active = document(dog("active"));
-  const archived = document(dog("archived"));
-  archived.data.archivedAt = "2026-09-29T10:00:00.000Z";
   const feed = await updateDogFeed(env, {
-    source: { async listDocuments() { return [active, archived]; } },
+    source: { async listDocuments() { return [active]; } },
   });
   assert.deepEqual(feed.dogs.map((item) => item.id), ["active"]);
 });
@@ -392,30 +399,31 @@ test("GET dog feed returns a structured unavailable response when KV fails", asy
 });
 
 
-test("old pagination snapshots cannot expose drafts, deleted dogs or records without a status", async () => {
+test("old pagination snapshots use only the document IDs returned by the current visibility query", async () => {
   const snapshot: DogFeed = {
     schemaVersion: 3, version: "2026-08-24", generatedAt: "2026-08-24T12:00:00.000Z",
-    dogs: [dog("published"), dog("draft"), dog("legacy"), dog("deleted")],
+    dogs: [dog("published"), dog("draft"), dog("legacy"), dog("deleted"), dog("archived")],
   };
   const { env } = kvEnv({ "dogs-feed:2026-08-24": snapshot });
-  vi.mocked(FirestoreRestClient.prototype.listDocuments).mockResolvedValue([
-    document(dog("published")),
-    { ...document(dog("draft")), data: { publicationStatus: "draft" } },
-    { ...document(dog("legacy")), data: {} },
+  const read = vi.mocked(FirestoreRestClient.prototype.listDocuments).mockResolvedValue([
+    { ...document(dog("published")), data: {} },
   ]);
   const response = await getDogFeedResponse(new Request("https://abrigo.test/api/dogs?version=2026-08-24"), env);
   const payload = await response.json() as { dogs: PublicDog[]; totalItems: number; tagCounts: unknown };
   assert.equal(response.status, 200);
+  assert.equal(response.headers.get("Cache-Control"), "no-store");
+  assert.deepEqual(read.mock.calls, [["dogs", {
+    filters: visibilityFilters,
+    select: ["__name__"],
+  }]]);
   assert.deepEqual(payload.dogs.map(dog => dog.id), ["published"]);
   assert.equal(payload.totalItems, 1);
   assert.deepEqual(payload.tagCounts, { docil: 1 });
 });
 
-test("feed rebuild excludes drafts and legacy records before allocating public slugs", async () => {
+test("an empty visibility query does not allocate public slugs", async () => {
   const { env, writes } = kvEnv();
-  const draft = document(dog("draft")); draft.data.publicationStatus = "draft";
-  const legacy = document(dog("legacy")); delete legacy.data.publicationStatus;
-  const feed = await updateDogFeed(env, { source: { async listDocuments() { return [draft, legacy]; } } });
+  const feed = await updateDogFeed(env, { source: { async listDocuments() { return []; } } });
   assert.deepEqual(feed.dogs, []);
   assert.equal(writes.some(write => write.key.startsWith("dogs-public-slug:")), false);
 });

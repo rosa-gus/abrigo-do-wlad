@@ -108,6 +108,7 @@ export function createDogService(
         data: {
           ...dogProfileWrites(dog, asOf),
           schemaVersion: DOG_DOCUMENT_SCHEMA_VERSION,
+          archivedAt: null,
           ...publicationMetadata(
             {},
             dog.publicationStatus,

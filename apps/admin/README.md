@@ -237,31 +237,34 @@ caso de conflito, por até três tentativas. Qualquer futura exclusão ou troca 
 chave dos dados deve atualizar os contadores no mesmo commit. Esta mudança
 não inclui migração ou recontagem de dados anteriores.
 
-Esta entrega usa o executor versionado de migrações do Firestore. A primeira
-migração, `0001-publication-status`, preserva os status explícitos, publica os
-registros legados sem status e introduz `schemaVersion: 1` em cães e pontos.
-Novos cadastros de cães recebem a versão atual do schema. O histórico da
-evolução dos campos está em [Migrações do Firestore](../../docs/firestore-migrations.md).
+## Migrações do Firestore
 
-Usuários com papel `developer` podem executar pelo próprio painel em **Opções de
-desenvolvedor → Migrações de dados**. Confira o projeto, simule e confirme
-**Aplicar / retomar**. Em produção, a operação usa os secrets do Worker no
-Cloudflare, sem alterar o ambiente local. Os lotes são retomáveis; fechar a página
-interrompe a solicitação dos lotes seguintes. Administradores não têm acesso às
-rotas de migração. A CLI permanece disponível:
+1. **Confira o destino.** Confirme o projeto, o banco `(default)` e os índices
+   exigidos pela versão a publicar. Antes de mudanças irreversíveis, valide uma
+   cópia recuperável dos dados. No plano Spark, use uma cópia própria feita
+   por leituras paginadas da API.
+2. **Simule.** Com o papel `developer`, abra **Opções de desenvolvedor →
+   Migrações de dados → Simular migrações** e revise as contagens. Use a CLI
+   se precisar migrar antes de publicar o painel.
+3. **Aplique na ordem da publicação.** Pelo painel, confirme **Aplicar / retomar**.
+   Para `0004-normalize-dog-archive`,
+   confirme que o [índice de cães](../../firestore.indexes.json) está pronto
+   e use a CLI deste checkout antes de ativar o novo feed, que exige
+   `archivedAt: null` nas fichas ativas. Se o ambiente já estiver em uso,
+   reserve uma janela de manutenção, pause as escritas do painel e o cron
+   e publique os três Workers do mesmo checkout após a migração.
+4. **Verifique e retome.** Confira o histórico, o catálogo, uma ficha pública
+   e o link de uma ficha arquivada antes de reabrir o acesso e retomar o cron.
+   Se a execução for interrompida, simule novamente e use **Aplicar / retomar**
+   para continuar do último lote confirmado. Para reverter dados, use a cópia
+   validada ou um procedimento de reparo específico.
+
+Na CLI, o projeto precisa coincidir com `FIREBASE_PROJECT_ID` no arquivo de runtime.
 
 ```bash
 node --env-file=<runtime.env> scripts/migrate.mjs plan --project=<id>
 node --env-file=<runtime.env> scripts/migrate.mjs up --project=<id> --apply
 ```
-
-O projeto deve coincidir com `FIREBASE_PROJECT_ID` do runtime. A simulação não
-escreve dados. A execução usa histórico, trava, lotes e retomada após falhas.
-Consulte [Migrações do Firestore](../../docs/firestore-migrations.md) para os
-comandos `status`, `--to`, `--rescan`, e o processo para futuras mudanças de esquema.
-
-A ordem de publicação dos Workers e da aplicação dos dados é descrita em
-[Migrações do Firestore](../../docs/firestore-migrations.md).
 
 A configuração está em [`wrangler.jsonc`](wrangler.jsonc). Os requisitos de IAM,
 índices, TTL e compatibilidade entre versões estão na

@@ -47,8 +47,8 @@
 .migrationEntry {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  padding: 1.25rem 0;
+  gap: 0.4rem;
+  padding: 0.9rem 0;
 }
 
 .migrationRowHeader h4 {
@@ -59,6 +59,38 @@
 .migrationContent .migrationEntry p,
 .migrationContent .migrationFeedback p {
   margin: 0;
+}
+
+.migrationContent .migrationMeta {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.migrationHistory {
+  border-top: 1px solid transparent;
+  padding-top: 0.5rem;
+}
+
+.migrationHistory[open] {
+  border-top-color: var(--border);
+}
+
+.migrationHistory summary {
+  width: fit-content;
+  padding: 0.4rem 0.25rem;
+  border-radius: var(--radius);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.migrationHistory summary:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.migrationHistory button {
+  margin-top: 0.5rem;
 }
 
 .migrationFeedback:empty {

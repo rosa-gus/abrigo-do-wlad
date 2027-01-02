@@ -87,11 +87,14 @@ export interface FirestorePageOptions {
 
 export class FirestoreCursorError extends Error {}
 
-function queryWhere(filters: FirestoreQueryFilter[]): Record<string, unknown> | undefined {
+function queryWhere(filters: readonly FirestoreQueryFilter[]): Record<string, unknown> | undefined {
   if (!filters.length) return undefined;
   const encoded = filters.map(({ fieldPath, op, value }) => {
     assertFieldPath(fieldPath);
     if (!["EQUAL", "GREATER_THAN", "LESS_THAN_OR_EQUAL"].includes(op)) throw new TypeError("Invalid filter operator.");
+    if (op === "EQUAL" && value === null) {
+      return { unaryFilter: { field: { fieldPath }, op: "IS_NULL" } };
+    }
     return { fieldFilter: { field: { fieldPath }, op, value: encodeFirestoreValue(value) } };
   });
   return encoded.length === 1 ? encoded[0] : { compositeFilter: { op: "AND", filters: encoded } };
@@ -757,8 +760,10 @@ export class FirestoreRestClient {
     collectionId: string,
     options: {
       direction?: "ASCENDING" | "DESCENDING";
+      filters?: readonly (FirestoreQueryFilter & { op: "EQUAL" })[];
       limit?: number;
       orderBy?: string;
+      select?: string[];
       timestampAfter?: { fieldPath: string; cutoff: Date };
     } = {},
   ): Promise<FirestoreDocument<T>[]> {
@@ -785,13 +790,22 @@ export class FirestoreRestClient {
       ...(orderBy === "__name__" ? [] : [orderBy]),
       "__name__",
     ]));
+    const where = queryWhere([
+      ...(options.filters ?? []),
+      ...(timestampAfter ? [{ fieldPath: timestampAfter.fieldPath, op: "GREATER_THAN" as const, value: timestampAfter.cutoff }] : []),
+    ]);
+    const selectedFields = options.select && Array.from(new Set([
+      ...options.select,
+      ...cursorFieldPaths.filter(fieldPath => fieldPath !== "__name__"),
+    ])).map(fieldPath => {
+      assertFieldPath(fieldPath);
+      return { fieldPath };
+    });
     return this.runPaginatedQuery<T>(
       {
         from: [{ collectionId }],
-        ...(timestampAfter ? { where: { fieldFilter: {
-          field: { fieldPath: timestampAfter.fieldPath }, op: "GREATER_THAN",
-          value: encodeFirestoreValue(timestampAfter.cutoff),
-        } } } : {}),
+        ...(where ? { where } : {}),
+        ...(selectedFields ? { select: { fields: selectedFields } } : {}),
         orderBy: cursorFieldPaths.map((fieldPath) => ({
           field: { fieldPath },
           direction,

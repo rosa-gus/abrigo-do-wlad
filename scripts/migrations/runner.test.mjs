@@ -139,7 +139,9 @@ test("a lost bounded commit response resumes from confirmed data without duplica
   await expect(runner(store).up({ maxBatches: 1 })).rejects.toThrow("Response lost");
   await runner(store).up();
   expect(sourceWrites(store)).toHaveLength(2);
-  expect((await runner(store).status())[0]).toMatchObject({ status: "completed", changed: 2 });
+  expect((await runner(store).status())[0]).toMatchObject({
+    status: "completed", changed: 2, finishedAt: new Date(NOW).toISOString(),
+  });
 });
 
 test("registry is ordered, checksummed and enforces an unbroken version chain", async () => {
@@ -198,7 +200,7 @@ test("v2 migrates dog profiles in batches, preserves the legacy fields and deriv
 
 test("v3 resumes cleanup with atomic deletes and keeps canonical edits and metadata", async () => {
   const store = new MemoryStore();
-  const migrations = await loadMigrations();
+  const migrations = (await loadMigrations()).slice(0, 3);
   const instance = runner(store, { migrations });
   store.seed("dogs/a", encodeMetadata({ ...legacyDog, schemaVersion: 1, archivedAt: "2026-11-14T10:00:00Z" }));
   store.seed("dogs/b", encodeMetadata({ nome: "Rascunho", schemaVersion: 1, publicationStatus: "draft" }));
@@ -224,9 +226,37 @@ test("v3 resumes cleanup with atomic deletes and keeps canonical edits and metad
   expect((await instance.plan()).at(-1)).toMatchObject({ changes: 0 });
 });
 
+test("v4 normalizes active dogs and preserves archived dogs and publication status", async () => {
+  const store = new MemoryStore();
+  const migrationId = "0004-normalize-dog-archive";
+  const archivedAt = "2026-11-14T10:00:00Z";
+  store.seed("dogs/missing", encodeMetadata({ schemaVersion: 3, publicationStatus: "published" }));
+  store.seed("dogs/empty", encodeMetadata({ schemaVersion: 3, publicationStatus: "draft", archivedAt: "" }));
+  store.seed("dogs/null", encodeMetadata({ schemaVersion: 3, publicationStatus: "published", archivedAt: null }));
+  store.seed("dogs/archived", encodeMetadata({ schemaVersion: 3, publicationStatus: "published", archivedAt }));
+  store.seed("dogs/archived-timestamp", {
+    ...encodeMetadata({ schemaVersion: 3, publicationStatus: "published" }),
+    archivedAt: { timestampValue: archivedAt },
+  });
+  const instance = runner(store, { migrations: await loadMigrations() });
+
+  expect((await instance.plan({ to: migrationId })).find(({ id }) => id === migrationId)).toMatchObject({ changes: 5 });
+  await instance.up({ to: migrationId });
+
+  for (const id of ["missing", "empty", "null", "archived"]) {
+    expect(decodeMetadata(await store.get(`dogs/${id}`))).toMatchObject({
+      schemaVersion: 4,
+      publicationStatus: id === "empty" ? "draft" : "published",
+      archivedAt: id === "archived" ? archivedAt : null,
+    });
+  }
+  expect((await store.get("dogs/archived-timestamp")).fields.archivedAt).toEqual({ timestampValue: archivedAt });
+  expect((await instance.plan({ to: migrationId })).find(({ id }) => id === migrationId)).toMatchObject({ changes: 0 });
+});
+
 test("v3 preview identifies unresolved ages and missing retained photo references before deletion", async () => {
   const store = new MemoryStore();
-  const migrations = await loadMigrations();
+  const migrations = (await loadMigrations()).slice(0, 3);
   const instance = runner(store, { migrations });
   store.seed("dogs/a", encodeMetadata({ ...legacyDog, idade: "5 a 6 anos", schemaVersion: 1 }));
   await instance.up({ to: migrations[1].id });

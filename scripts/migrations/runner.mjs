@@ -130,6 +130,8 @@ export class MigrationRunner {
       return { id: migration.id, description: migration.description,
         status: state?.status ?? "pending", scanned: state?.scanned ?? 0,
         changed: state?.changed ?? 0, attempts: state?.attempts ?? 0,
+        finishedAt: state?.status === "completed" && typeof state.finishedAt === "string"
+          && Number.isFinite(Date.parse(state.finishedAt)) ? state.finishedAt : null,
         checkpoint: state ? { collectionIndex: state.collectionIndex, after: state.after } : null };
     });
   }

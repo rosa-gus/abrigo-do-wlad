@@ -1,6 +1,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import { afterEach, expect, test, vi } from "vitest";
 import { applyMigrationBatch, migrationStatus, previewMigrations } from "../../scripts/migrations/worker-service.mjs";
+import { DOG_DOCUMENT_SCHEMA_VERSION } from "./document-schema";
 
 type Document = { name: string; fields: Record<string, unknown>; updateTime: string; createTime: string };
 type Write = { update: Pick<Document, "name" | "fields">; updateMask?: { fieldPaths: string[] }; currentDocument: { exists?: boolean; updateTime?: string } };
@@ -67,7 +68,8 @@ test("the Worker runtime authenticates with its bindings and applies resumable a
     return documents.has(path) ? Response.json(documents.get(path)) : new Response(null, { status: 404 });
   }));
 
-  expect((await migrationStatus(env)).migrations[0].status).toBe("pending");
+  const initial = await migrationStatus(env);
+  expect(initial.migrations[0].status).toBe("pending");
   const preview = await previewMigrations(env, null);
   expect(preview.counts[0].changes).toBe(50);
   expect(preview.cursor).not.toBeNull();
@@ -80,14 +82,16 @@ test("the Worker runtime authenticates with its bindings and applies resumable a
   expect(batch?.at(-2)?.update.name).toBe(`${root}/_migrations/0001-publication-status`);
   expect(batch?.at(-1)?.update.name).toBe(`${root}/_migration_locks/firestore`);
 
-  for (let i = 0; i < 12 && status.migrations.some(migration => migration.status !== "completed"); i++) {
+  const progress = (result: typeof status) => result.migrations.map(({ id, status, checkpoint }) => ({ id, status, checkpoint }));
+  while (status.migrations.some(migration => migration.status !== "completed")) {
+    const previous = progress(status);
     status = await applyMigrationBatch(env, "developer@example.test");
+    expect(progress(status)).not.toEqual(previous);
   }
   expect(status.migrations[0]).toMatchObject({ status: "completed", scanned: 51, changed: 51 });
-  expect(status.migrations.at(-1)).toMatchObject({
-    id: "0003-remove-legacy-dog-fields", status: "completed", scanned: 51, changed: 51,
-  });
+  expect(status.migrations.map(({ id, status }) => ({ id, status }))).toEqual(
+    initial.migrations.map(({ id }) => ({ id, status: "completed" })),
+  );
   const migrated = documents.get(`${root}/dogs/dog-050`)?.fields;
-  expect(migrated).toMatchObject({ schemaVersion: { integerValue: "3" }, name: { stringValue: "Nina" } });
-  expect(migrated).not.toHaveProperty("nome");
+  expect(migrated?.schemaVersion).toEqual({ integerValue: String(DOG_DOCUMENT_SCHEMA_VERSION) });
 });

@@ -98,7 +98,7 @@ describe("mock admin API", () => {
 
     expect(createResponse.status).toBe(201);
     const dogResponse = await handleMockAdminRequest(request(`/api/admin/dogs/doc:${created.documentId}`));
-    await expect(dogResponse.json()).resolves.toMatchObject({ documentId: created.documentId, nome: "Nina" });
+    await expect(dogResponse.json()).resolves.toMatchObject({ documentId: created.documentId, nome: "Nina", archivedAt: null });
 
     const dashboardResponse = await handleMockAdminRequest(request("/api/admin/dashboard"));
     const dashboard = await dashboardResponse.json() as { metrics: { dogs: number } };

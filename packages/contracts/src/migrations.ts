@@ -5,6 +5,7 @@ export interface MigrationState {
   scanned: number;
   changed: number;
   attempts: number;
+  finishedAt?: string | null;
   checkpoint: { collectionIndex: number; after: string | null } | null;
 }
 

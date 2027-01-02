@@ -4,12 +4,55 @@ import { Badge } from "@jaci/ui/Badge";
 import { Card, CardBody, CardContent, CardFooter, CardHeader, CardTitle } from "@jaci/ui/Card";
 import { Separator } from "@jaci/ui/Separator";
 import { ConfirmModal } from "../../components/ConfirmModal";
-import type { MigrationOverview, MigrationPreview, MigrationTarget, PreviewCursor } from "@abrigo/contracts/migrations";
+import type { MigrationOverview, MigrationPreview, MigrationState, MigrationTarget, PreviewCursor } from "@abrigo/contracts/migrations";
 import { applyMigrationBatch, getMigrations, planMigrationPage } from "../../services/migrations";
 import styles from "./DeveloperOptions.module.css";
 
 const labels = { pending: "Pendente", running: "Em andamento", failed: "Falhou", completed: "Concluída" };
 const statusVariants = { pending: "outline", running: "secondary", failed: "danger", completed: "success" } as const;
+const completionDate = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
+
+function MigrationList({ label, migrations, counts = [] }: {
+  label: string;
+  migrations: MigrationState[];
+  counts?: MigrationPreview["counts"];
+}) {
+  return (
+    <ul className={styles.migrationList} aria-label={label}>
+      {migrations.map((migration, index) => {
+        const count = counts.find(item => item.id === migration.id);
+        const interrupted = migration.status === "running" || migration.status === "failed";
+        return (
+          <li key={migration.id}>
+            {index > 0 && <Separator />}
+            <div className={styles.migrationEntry}>
+              <div className={styles.migrationRowHeader}>
+                <h4>{migration.id}</h4>
+                <Badge variant={statusVariants[migration.status]} size="sm">{labels[migration.status]}</Badge>
+              </div>
+              <p>{migration.description}</p>
+              {migration.finishedAt && <p className={styles.migrationMeta}>
+                Concluída em <time dateTime={migration.finishedAt}>{completionDate.format(new Date(migration.finishedAt))}</time>
+              </p>}
+              {migration.status !== "pending" && <p className={styles.migrationMeta}>
+                {interrupted && "Progresso confirmado: "}{migration.scanned} examinados
+                {" "}<Separator orientation="vertical" />{" "}
+                {migration.changed} alterados
+                {" "}<Separator orientation="vertical" />{" "}
+                {migration.attempts} {migration.attempts === 1 ? "execução" : "execuções"}
+              </p>}
+              {count && <p className={styles.migrationMeta}>
+                Simulação: {count.scanned} examinados
+                {" "}<Separator orientation="vertical" />{" "}
+                {count.changes} alterações previstas
+              </p>}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 export function MigrationsPanel() {
   const [overview, setOverview] = useState<MigrationOverview | null>(null);
@@ -79,22 +122,27 @@ export function MigrationsPanel() {
     }
   }
 
-  const pending = overview?.migrations.some(m => m.status !== "completed");
-  const failed = overview?.migrations.some(m => m.status === "failed");
-  const running = overview?.migrations.some(m => m.status === "running");
+  const migrations = overview?.migrations ?? [];
+  const pending = migrations.filter(m => m.status !== "completed");
+  const completed = migrations.filter(m => m.status === "completed").reverse();
+  const needsAttention = pending.length > 0;
+  const visible = needsAttention
+    ? [...pending].sort((a, b) => Number(a.status === "pending") - Number(b.status === "pending"))
+    : completed.slice(0, 1);
+  const history = needsAttention ? completed : completed.slice(1);
+  const failed = pending.some(m => m.status === "failed");
+  const running = pending.some(m => m.status === "running");
+  const pendingLabel = pending.length === 1 ? "1 pendente" : `${pending.length} pendentes`;
   const status = busy === "loading" ? "Consultando" : busy === "plan" ? "Simulando" : busy === "apply" ? "Aplicando"
-    : error || failed ? "Requer atenção" : running ? "Execução iniciada" : pending ? "Migrações pendentes" : overview ? "Atualizado" : "Indisponível";
+    : error || failed ? "Requer atenção" : running ? "Execução iniciada" : needsAttention ? pendingLabel : overview ? "Atualizado" : "Indisponível";
   return (
     <section className={styles.optionSection} aria-labelledby="migrations-title" aria-busy={busy !== null}>
       <Separator className={styles.optionSeparator} />
       <Card tone="muted" size="sm" className={styles.migrationController}>
         <CardBody>
           <CardHeader className={styles.migrationHeader}>
-            <div>
-              <CardTitle id="migrations-title">Migrações de dados</CardTitle>
-              <p className={styles.optionDescription}>Consulte, simule e aplique as migrações no banco deste painel.</p>
-            </div>
-            <Badge variant={error || failed ? "danger" : !busy && overview && !pending ? "success" : "outline"} size="sm">{status}</Badge>
+            <CardTitle id="migrations-title">Migrações de dados</CardTitle>
+            <Badge variant={error || failed ? "danger" : !busy && overview && !needsAttention ? "success" : "outline"} size="sm">{status}</Badge>
           </CardHeader>
           <CardContent className={styles.migrationContent}>
             {overview && <>
@@ -105,55 +153,36 @@ export function MigrationsPanel() {
                 <span>Projeto: <strong>{overview.project}</strong></span>
                 <span>Banco: {overview.database}</span>
               </div>
-              <p>{overview.environment === "mock" ? "Este ambiente usa apenas dados simulados." : "As alterações são reais. Se fechar a página, retome pelo último lote confirmado. Não há rollback automático."}</p>
               <Separator />
-              <ul className={styles.migrationList} aria-label="Migrações disponíveis">
-                {overview.migrations.map((migration, index) => {
-                  const count = counts.find(c => c.id === migration.id);
-                  return <li key={migration.id}>
-                    {index > 0 && <Separator />}
-                    <div className={styles.migrationEntry}>
-                      <div className={styles.migrationRowHeader}>
-                        <h4>{migration.id}</h4>
-                        <Badge variant={statusVariants[migration.status]} size="sm">{labels[migration.status]}</Badge>
-                      </div>
-                      <p>{migration.description}</p>
-                      <p>
-                        Histórico: {migration.scanned} examinados
-                        {" "}<Separator orientation="vertical" />{" "}
-                        {migration.changed} alterados
-                        {" "}<Separator orientation="vertical" />{" "}
-                        {migration.attempts} execuções
-                      </p>
-                      {count && <p>
-                        Simulação: {count.scanned} examinados
-                        {" "}<Separator orientation="vertical" />{" "}
-                        {count.changes} alterações previstas
-                      </p>}
-                      {(migration.status === "running" || migration.status === "failed") && <p>Retome a partir do último lote confirmado.</p>}
-                    </div>
-                  </li>;
-                })}
-              </ul>
-              {overview.migrations.length === 0 && <p>Nenhuma migração disponível nesta versão.</p>}
+              {visible.length > 0
+                ? <MigrationList label={needsAttention ? "Migrações pendentes" : "Última migração concluída"} migrations={visible} counts={needsAttention ? counts : []} />
+                : <p>Nenhuma migração disponível nesta versão.</p>}
+              <details className={styles.migrationHistory}>
+                <summary>Ver histórico{history.length > 0 && ` (${history.length})`}</summary>
+                {history.length > 0
+                  ? <MigrationList label="Histórico de migrações" migrations={history} />
+                  : <p>Nenhuma outra migração concluída.</p>}
+                <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => void run("loading")}>Atualizar histórico</Button>
+              </details>
             </>}
             <div className={styles.migrationFeedback} aria-live="polite">
               {busy && <p role="status">{busy === "plan" ? "Simulando documentos, sem gravar..." : busy === "apply" ? "Aplicando em lotes. Aguarde a confirmação..." : "Consultando histórico..."}</p>}
               {error && <p className={styles.error} role="alert">{error}</p>}
               {notice && <p className={styles.notice}>{notice}</p>}
             </div>
+            {!overview && error && <Button variant="outline" onClick={() => void run("loading")}>Tentar novamente</Button>}
           </CardContent>
         </CardBody>
-        <Separator />
-        <CardFooter className={styles.migrationActions}>
-          <Button variant="outline" disabled={busy !== null} onClick={() => void run("loading")}>Atualizar histórico</Button>
-          <Button variant="outline" disabled={busy !== null || !overview} onClick={() => void run("plan")}>Simular migrações</Button>
-          <Button disabled={busy !== null || !reviewed || !pending} onClick={() => setConfirming(true)}>Aplicar / retomar</Button>
-        </CardFooter>
+        {needsAttention && (
+          <CardFooter className={styles.migrationActions}>
+            <Button variant="outline" disabled={busy !== null} onClick={() => void run("plan")}>Simular migrações</Button>
+            <Button disabled={busy !== null || !reviewed} onClick={() => setConfirming(true)}>Aplicar / retomar</Button>
+          </CardFooter>
+        )}
       </Card>
       <ConfirmModal isOpen={confirming} onClose={() => setConfirming(false)} onConfirm={() => void run("apply")}
         title="Aplicar migrações neste banco?" tone="warning" confirmText="Aplicar migrações"
-        message={<>Destino: <strong>{reviewed?.project}</strong> ({reviewed?.environment}), banco (default). Serão aplicadas ou retomadas as migrações pendentes: {overview?.migrations.filter(m => m.status !== "completed").map(m => m.id).join(", ")}. Os lotes confirmados serão persistidos imediatamente.</>} />
+        message={<>Destino: <strong>{reviewed?.project}</strong> ({reviewed?.environment}), banco {reviewed?.database}. Serão aplicadas ou retomadas as migrações pendentes: {pending.map(m => m.id).join(", ")}. Os lotes confirmados são gravados imediatamente. Se sair da página, você poderá retomar pelo último lote confirmado.</>} />
     </section>
   );
 }

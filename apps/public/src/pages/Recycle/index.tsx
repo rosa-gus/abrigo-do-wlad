@@ -226,7 +226,7 @@ export default function Recycle() {
       />
 
       <div className={styles.mainContainer}>
-        <section className="container">
+        <section className={`container ${styles.contentContainer}`}>
           <div className={styles.recycleTextContainer}>
             <h2 className="section-title">O que doar?</h2>
             <p>
@@ -298,7 +298,7 @@ export default function Recycle() {
           </div>
         </section>
 
-        <section className="container">
+        <section className={`container ${styles.contentContainer}`}>
           <div className={styles.collectionSection}>
             <header className={styles.collectionIntro}>
               <h2 className="section-title">Pontos de coleta</h2>
